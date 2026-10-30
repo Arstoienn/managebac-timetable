@@ -8,7 +8,7 @@
 enum TimetableData {
     /// The edition the rows were read from, and the day they were read.
     static let edition = "SY115-1 Secondary Sem 1 [Sept 1 Update]"
-    static let readOn = "5 Oct 2026"
+    static let readOn = "27 Oct 2026"
 
     /// The published timetable, and each form's own page on it, in the order
     /// setup offers them.
@@ -66,9 +66,9 @@ DP MAI HL~2~08:35~09:25~Benedikt Gottschlich~5F HS3
 DP MAA HL~2~09:25~10:10~Emerson Michel~5F HS5
 DP MAA SL~2~09:25~10:10~Adam Chiang~5F-Lab
 DP MAI HL~2~09:25~10:10~Benedikt Gottschlich~5F HS3
-DP Chi A-1~2~10:20~11:05~Judy Wu 伍智梅~3F HS6 9A
+DP Chi A-1~2~10:20~11:05~Judy Wu 伍智梅~1F HS9 10B
 DP Chi B SL/HL~2~10:20~11:05~Evelyn Chang 張韻祥~5F HS3
-DP Chi A-1~2~11:05~11:50~Judy Wu 伍智梅~3F HS6 9A
+DP Chi A-1~2~11:05~11:50~Judy Wu 伍智梅~1F HS9 10B
 DP Chi B SL/HL~2~11:05~11:50~Evelyn Chang 張韻祥~5F HS3
 DP Chem~2~12:50~13:40~Maggie Gajewska~5F-Lab
 DP Comp. Sc.~2~12:50~13:40~Michael Chiang~6F-DP VA Studio
@@ -254,9 +254,9 @@ DP Econ~1~09:25~10:10~Michael Chiang~5F HS3
 DP History~1~09:25~10:10~Neil Hockin~5F HS2
 DP Psych~1~09:25~10:10~Andrew Wang~5F HS5
 DP Eng A-2~1~10:20~11:05~Jillianne Burrow~5F HS4
-Eng Lit~1~10:20~11:05~Pete Williams~3F HS6 9A
+Eng Lit~1~10:20~11:05~Pete Williams~2F HS8 10A
 DP Eng A-2~1~11:05~11:50~Jillianne Burrow~5F HS4
-Eng Lit~1~11:05~11:50~Pete Williams~3F HS6 9A
+Eng Lit~1~11:05~11:50~Pete Williams~2F HS8 10A
 DP Chem~1~12:50~13:40~Maggie Gajewska~5F-Lab
 DP Chi A-2~1~12:50~13:40~Judy Wu 伍智梅~5F HS2
 DP Chem~1~13:40~14:25~Maggie Gajewska~5F-Lab
