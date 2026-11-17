@@ -260,6 +260,13 @@ the day on a watch whose phone has never had Timetable opened.
   came out of setup. The watch takes it unless its own is the newer, so the
   watch shows whichever was changed last. What is chosen on the watch is not
   handed back to the phone.
+- **Kept through a reinstall.** Installing the phone app makes the phone send
+  the watch its own copy of the watch app, which takes the place of the one
+  there along with everything it had saved, and the watch came back asking
+  for its classes. So the watch keeps a copy of its profile in its keychain
+  too, which outlives the app, and takes it back from there when it starts
+  with nothing saved (`Profile.swift`). The phone and the Mac keep theirs
+  through a new build and have no copy.
 - **The app** is the phone's page cut down to what a wrist has room for: each
   class with the time it starts and its room, the breaks between, the class
   that is on outlined with its time left, and the same pixel sky behind. No
