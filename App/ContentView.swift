@@ -20,7 +20,7 @@ enum Box: String, CaseIterable {
    picked day underneath. It follows the clock until a day is picked by hand;
    Today brings it back. The four boxes can be put in any order — touch and
    hold one to move it — and the order is kept. Behind it all is the sky as it
-   is outside, when the weather is known.
+   is outside, and a clear one until the weather is known.
 
    Nothing else is on the page. The settings, and where everything comes
    from, are a page of their own off the right-hand edge: a swipe in from
@@ -162,7 +162,7 @@ struct ContentView: View {
             let shown = picked ?? followed ?? 0
             let daysOff = snapshot.cycleDaysOff
             let phase = weather.current?.phase(at: now)
-            let scene = weather.current.map { SkyScene(sky: $0.sky, phase: phase ?? .day, wind: $0.wind) }
+            let scene = weather.scene(at: now)
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
@@ -233,13 +233,13 @@ struct ContentView: View {
                 scroller.scrollTo = { position.wrappedValue.scrollTo(y: $0) }
             }
             .background {
-                backdrop(scene, tint: snapshot.focus?.segment.tint ?? .accentColor)
+                backdrop(scene)
                     .ignoresSafeArea()
             }
             // the backdrop again over the top of the screen, thinning out just below the
             // status bar, so the page fades away as it slides up under the clock
             .overlay {
-                backdrop(scene, tint: snapshot.focus?.segment.tint ?? .accentColor)
+                backdrop(scene)
                     .mask(alignment: .top) {
                         LinearGradient(stops: [.init(color: .black, location: 0.6), .init(color: .clear, location: 1)],
                                        startPoint: .top, endPoint: .bottom)
@@ -267,16 +267,9 @@ struct ContentView: View {
         }
     }
 
-    /// What is behind the page: the sky when the weather is known, and
-    /// otherwise a wash of the colour of whatever is on.
-    @ViewBuilder
-    private func backdrop(_ scene: SkyScene?, tint: Color) -> some View {
-        if let scene {
-            PixelSky(scene: scene, window: skyWindow.offsetBy(dx: pageOrigin.x, dy: pageOrigin.y))
-        } else {
-            LinearGradient(colors: [tint.opacity(0.28), .clear], startPoint: .top, endPoint: .center)
-                .background(Color(.systemBackground))
-        }
+    /// What is behind the page: the sky, from the first frame (`WeatherModel.scene`).
+    private func backdrop(_ scene: SkyScene) -> some View {
+        PixelSky(scene: scene, window: skyWindow.offsetBy(dx: pageOrigin.x, dy: pageOrigin.y))
     }
 }
 

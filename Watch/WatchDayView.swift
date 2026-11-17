@@ -227,19 +227,13 @@ struct WatchDayView: View {
         .padding(.leading, 6)
     }
 
-    /// The sky as it is outside; a plain dusk until the weather is known.
-    @ViewBuilder
+    /// The sky as it is outside, and a clear one until the weather is known.
     private func sky(at now: Date) -> some View {
-        if let current = weather.current {
-            PixelSky(scene: SkyScene(sky: current.sky, phase: current.phase(at: now), wind: current.wind),
-                     // the sun or moon in the corner the clock leaves free
-                     window: CGRect(x: 0, y: 28, width: 120, height: 40))
-                // dimmed, so the rows read over a bright noon
-                .overlay(Color.black.opacity(0.25).ignoresSafeArea())
-        } else {
-            LinearGradient(colors: [Color(red: 0.1, green: 0.16, blue: 0.3), .black], startPoint: .top, endPoint: .bottom)
-                .ignoresSafeArea()
-        }
+        PixelSky(scene: weather.scene(at: now),
+                 // the sun or moon in the corner the clock leaves free
+                 window: CGRect(x: 0, y: 28, width: 120, height: 40))
+            // dimmed, so the rows read over a bright noon
+            .overlay(Color.black.opacity(0.25).ignoresSafeArea())
     }
 }
 

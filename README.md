@@ -661,10 +661,16 @@ day's high and low on glass in its corner.
   key and no account. It is looked up when the app opens and every ten
   minutes while it stays open, and the last reading is kept for three hours so
   the sky is there at once next time.
+- Until there is a reading, the sky is a clear one, by day or by night as the
+  clock has it (the sun keeps the hours of the last reading, however old), so
+  there is a sky from the first frame and never a plain coloured page. Only
+  the sky stands in: the temperature and the conditions wait for the reading.
+  On the phone the strip under the date is as tall without a reading as with
+  one, so the boxes stay put when it comes.
 - It is for where the phone is, so the app asks to use the location while it
   is open. The position is rounded to about a kilometre before it is sent.
-  Refuse, or be offline, and there is no weather: the page keeps its plain
-  background and nothing else changes.
+  Refuse, or be offline, and there is no weather: the sky stays clear and
+  nothing else changes.
 - Sunrise and sunset come with the weather, so the sky turns from day through
   twilight to night on its own between readings.
 - Over a sky the page is always in its dark colours, since every sky is dark

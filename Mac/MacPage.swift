@@ -11,8 +11,8 @@ import SwiftUI
    boxes scroll up under them. A class in the day's list, clicked, shows its
    homework.
 
-   Behind it all is the sky as it is outside, when the weather is known, or,
-   picked in Settings, Liquid Glass that the desktop shows through
+   Behind it all is the sky as it is outside (clear until the weather is
+   known), or, picked in Settings, Liquid Glass that the desktop shows through
    (`MacBackdrop`). The person in the header opens setup again, and the gear
    that comes out of it under the pointer opens Settings. */
 struct MacPage: View {
@@ -100,7 +100,7 @@ struct MacPage: View {
             let shown = picked ?? snapshot.followedDay ?? 0
             let daysOff = snapshot.cycleDaysOff
             let phase = weather.current?.phase(at: now)
-            let scene = weather.current.map { SkyScene(sky: $0.sky, phase: phase ?? .day, wind: $0.wind) }
+            let scene = weather.scene(at: now)
 
             GeometryReader { window in
                 let content = min(window.size.width, Self.widest) - 2 * Self.margin
@@ -159,12 +159,12 @@ struct MacPage: View {
                 .frame(maxWidth: .infinity)
             }
             .background {
-                backdrop(scene, tint: snapshot.focus?.segment.tint ?? .accentColor)
+                backdrop(scene)
                     .ignoresSafeArea()
             }
             // every sky is dark at the top, so over one the page is always in its dark colours;
             // glass takes the Mac's own, Light or Dark
-            .preferredColorScheme(glass || scene == nil ? nil : .dark)
+            .preferredColorScheme(glass ? nil : .dark)
         }
         .task {
             // look again every couple of minutes; each refresh decides whether it is time to fetch
@@ -196,7 +196,7 @@ struct MacPage: View {
        clock at the left, the temperature and the conditions at the right. */
     private func hero(profile: Profile, isDay: Bool, gathered: CGFloat) -> some View {
         // over the sky the words are white; under the glass, the page's own colours
-        let onSky = !glass && weather.current != nil
+        let onSky = !glass
         return ZStack(alignment: .top) {
             HStack(alignment: .top) {
                 DayHero(onSky: onSky)
@@ -238,19 +238,15 @@ struct MacPage: View {
         }
     }
 
-    /// What is behind the page: the sky when the weather is known, and
-    /// otherwise a wash of the colour of whatever is on. Under glass,
-    /// nothing: the glass is behind the whole window, and the sky's frames
-    /// stop.
+    /// What is behind the page: the sky, from the first frame
+    /// (`WeatherModel.scene`). Under glass, nothing: the glass is behind the
+    /// whole window, and the sky's frames stop.
     @ViewBuilder
-    private func backdrop(_ scene: SkyScene?, tint: Color) -> some View {
+    private func backdrop(_ scene: SkyScene) -> some View {
         if glass {
             Color.clear
-        } else if let scene {
-            PixelSky(scene: scene, window: skyWindow)
         } else {
-            LinearGradient(colors: [tint.opacity(0.28), .clear], startPoint: .top, endPoint: .center)
-                .background(Color.plainBackground)
+            PixelSky(scene: scene, window: skyWindow)
         }
     }
 }
@@ -259,7 +255,7 @@ struct MacPage: View {
 /// the time to the second under it.
 private struct DayHero: View {
     /// Over the sky every line is white: in grey, the small ones were lost
-    /// against a pale cloud. Without a sky, the page's own colours.
+    /// against a pale cloud. Under the glass, the page's own colours.
     let onSky: Bool
 
     var body: some View {

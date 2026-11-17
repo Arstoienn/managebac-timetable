@@ -30,9 +30,11 @@ struct DateHeader: View {
 // MARK: - Who, and the weather
 
 /* Under the date: whose timetable this is — a name and a form, which open
-   setup again when tapped — and, when the weather is known, the reading. With
-   weather the strip is kept tall, so there is open sky beside the two for the
-   sun or moon and the clouds to show in, clear of the boxes. */
+   setup again when tapped — and, when the weather is known, the reading. The
+   strip is kept tall, so there is open sky beside the two for the sun or moon
+   and the clouds to show in, clear of the boxes; tall from the start, as the
+   sky is there from the start, so the boxes don't move down when the reading
+   comes. */
 struct SkyStrip: View {
     let profile: Profile
     let weather: Weather?
@@ -46,7 +48,7 @@ struct SkyStrip: View {
                 WeatherReading(weather: weather, isDay: isDay)
             }
         }
-        .frame(maxWidth: .infinity, minHeight: weather == nil ? nil : 112, alignment: .bottomLeading)
+        .frame(maxWidth: .infinity, minHeight: 112, alignment: .bottomLeading)
     }
 }
 

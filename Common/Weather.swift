@@ -8,7 +8,7 @@ import SwiftUI
    Open-Meteo, which wants no key and no account, for roughly where the phone
    is: the position is rounded to about a kilometre before it is sent. Without
    leave to use the location, or without a connection, there is simply no
-   weather and the page keeps its plain background. */
+   weather, and the sky stays the clear one it starts with (`scene`). */
 
 /// What the sky is doing, cut down from the WMO codes Open-Meteo reports.
 enum Sky: String, Codable, CaseIterable {
@@ -109,6 +109,28 @@ final class WeatherModel {
         current = Self.demo ?? Self.saved()
     }
 
+    /* The sky to paint at `now`. Until the weather is known it is a clear
+       one, by day or by night as the clock has it, so the page has its sky
+       from the first frame and not a plain colour that a sky then takes the
+       place of. It is only painted: the temperature and the conditions wait
+       for a real reading. Its sun keeps the hours of the last reading,
+       however old, moved on to today; with none ever, six to six. */
+    func scene(at now: Date) -> SkyScene {
+        let weather = current ?? Self.clear(at: now)
+        return SkyScene(sky: weather.sky, phase: weather.phase(at: now), wind: weather.wind)
+    }
+
+    private static func clear(at now: Date) -> Weather {
+        let last = UserDefaults.standard.data(forKey: saveKey).flatMap { try? JSONDecoder().decode(Weather.self, from: $0) }
+        let calendar = Calendar.current
+        func today(_ time: Date?, or hour: Int) -> Date {
+            let parts = time.map { calendar.dateComponents([.hour, .minute], from: $0) }
+            return calendar.date(bySettingHour: parts?.hour ?? hour, minute: parts?.minute ?? 0, second: 0, of: now) ?? now
+        }
+        return Weather(sky: .clear, temperature: 24, wind: 9, isDay: true,
+                       sunrise: today(last?.sunrise, or: 6), sunset: today(last?.sunset, or: 18))
+    }
+
     /// Fetch again if the last go is ten minutes old, or half a minute when
     /// there is nothing to show yet.
     func refresh() async {
@@ -136,10 +158,11 @@ final class WeatherModel {
 
     /* A simulator has no position unless one is set for it by hand, and
        loses the one it had when it is erased; without a position there is no
-       weather, and without the weather the page has no sky, which is the
-       first thing the phone's page has. So in a simulator a fix that does
-       not come is made up for with the middle of Taipei, and is not waited
-       on for long. On a phone or a watch none of this is compiled in. */
+       weather, and without the weather the page has only the clear sky it
+       starts with, where the sky is the first thing the phone's page has.
+       So in a simulator a fix that does not come is made up for with the
+       middle of Taipei, and is not waited on for long. On a phone or a
+       watch none of this is compiled in. */
     #if targetEnvironment(simulator)
     private static let patience = 5.0
     private static let standIn: CLLocation? = CLLocation(latitude: 25.04, longitude: 121.56)
