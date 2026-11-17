@@ -199,14 +199,17 @@ hidden panel through.
   this put every panel behind four masks, and all the later panels behind
   those again, and scrolling the Lock Screen's notifications under some
   seventy masks fell from 120 frames a second to 60.
-- In the island each panel is behind one mask (`Curtain`): the bar in white
-  on black, its contrast raised until the track is black too, and its
-  brightness used as the mask. A bar that is only a mask is a third of the
-  weight of one that is seen, in the file below, and the island's panels are
-  small enough for a mask each to cost nothing worth counting. The island's
-  two ends are also what a Mac shows in its menu bar when the phone is near,
-  and the Mac does not draw a bar quite as the phone does: look there too
-  after changing this.
+- In the island each panel is behind two masks (`Curtain`): one that lets it
+  in when its stage begins, and one that shuts on it when the next does. Each
+  is the bar in white on black, its contrast raised until the track is black
+  too, and its brightness used as the mask. The panels are clear but for
+  their letters. The island's two ends are also what a Mac shows in its menu
+  bar when the phone is near, and the Mac draws them on glass, not black:
+  when each panel was solid black and hid the ones before it that way, there
+  it was a black box. A bar that is only a mask is a third of the weight of
+  one that is seen, in the file below, and the second mask came to 46 KB on
+  the lightest day and 66 KB on the fullest. The Mac does not draw a bar
+  quite as the phone does either: look there too after changing this.
 
 The limit to design within: the system saves a Live Activity's drawing to a
 file and silently shows nothing if it is over 2,000,000 bytes (1,953 KB), and
@@ -216,8 +219,8 @@ on. For 11B's ten days, measured on iOS 27.0 on 22 Oct 2026:
 
 | | iOS 27.0 |
 |---|---|
-| lightest day (13 blocks) | 1,469 KB |
-| fullest day (16 blocks) | 1,790 KB |
+| lightest day (13 blocks) | 1,510 KB |
+| fullest day (16 blocks) | 1,857 KB |
 
 That is with the short breaks counting down on the Lock Screen, which added
 some 23 KB a break (the fullest day has five), and with the shutters and

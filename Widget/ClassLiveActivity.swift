@@ -25,12 +25,12 @@ struct ClassLiveActivity: Widget {
                     DaySummary(day: day)
                 }
             } compactLeading: {
-                TimeSwitch(stages: day.labelStages) { stage in
+                TimeSwitch(stages: day.labelStages, alignment: .leading) { stage in
                     IslandLabel(day: day, stage: stage)
                 }
             } compactTrailing: {
                 if day.affordsMinutes {
-                    TimeSwitch(stages: day.minuteStages) { stage in
+                    TimeSwitch(stages: day.minuteStages, alignment: .trailing) { stage in
                         IslandMinutes(day: day, stage: stage)
                     }
                     // one width for every stage, so the ones in hiding sit
@@ -213,6 +213,8 @@ struct TimeSwitch<Panel: View>: View {
 
     let stages: [(stage: Stage, from: Date?)]
     var by = Means.curtains
+    /// Where a panel sits in the room the largest one takes.
+    var alignment = Alignment.center
     @ViewBuilder var panel: (Stage) -> Panel
 
     var body: some View {
@@ -238,14 +240,25 @@ struct TimeSwitch<Panel: View>: View {
     }
 
     /* The panel for the stage at `index`, with all the later ones on top of
-       it, behind that stage's curtain. Each is solid, and hides the ones
-       before it once it is let in. They are one inside another, and not
+       it, behind that stage's curtain. They are one inside another, and not
        side by side, so that anything a shut curtain lets through has as
-       many curtains to get through as its panel is stages away. */
+       many curtains to get through as its panel is stages away.
+
+       A panel is clear but for what is written on it, and has a second
+       curtain, which shuts on it when the next stage is let in. Each was
+       solid black once, which hid the ones before it at no cost; but the
+       Mac's menu bar, which shows the island's two ends, draws them on
+       glass, and there every panel was a black box. A curtain's weight
+       is a mask's, about 3 KB, and the fullest day has some twenty. */
     private func nest(from index: Int) -> AnyView {
         guard index < stages.count else { return AnyView(EmptyView()) }
+        var shown = AnyView(panel(stages[index].stage)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment))
+        if index + 1 < stages.count, let until = stages[index + 1].from {
+            shown = AnyView(shown.mask { Curtain(shutsAt: until) })
+        }
         let stack = ZStack {
-            whole(index)
+            shown
             nest(from: index + 1)
         }
         if let from = stages[index].from {
@@ -358,7 +371,11 @@ extension View {
 }
 
 /* Clear until `opensAt`, then solid: a mask for the panel that comes in
-   then. The bar is white on black, and how bright the picture is becomes
+   then; or solid until `shutsAt` and clear after, for the one that goes.
+   The one that shuts is turned to face the other way, as a shutter that
+   opens is, so that the two never show a panel each in the same place.
+
+   The bar is white on black, and how bright the picture is becomes
    how solid the mask is. Its empty part is not black — there is the track,
    which would let a ghost of the hidden panel through — so before that the
    picture is darkened and its contrast raised, until everything less than
@@ -376,12 +393,16 @@ extension View {
    the bar itself does nothing useful, which is why that was done; set on
    the bar and the black behind it taken together, it does.) */
 struct Curtain: View {
-    let opensAt: Date
+    let at: Date
+    let opens: Bool
+
+    init(opensAt: Date) { (at, opens) = (opensAt, true) }
+    init(shutsAt: Date) { (at, opens) = (shutsAt, false) }
 
     var body: some View {
         ZStack {
             Color.black
-            InstantBar(at: opensAt)
+            InstantBar(at: at, empties: !opens, mirrored: !opens)
                 .tint(.white)
         }
         .compositingGroup()
@@ -422,7 +443,7 @@ struct LockScreenPanel: View {
        a countdown        about 38 KB (51 KB in a rounded, fixed-width face)
        a progress bar     about  9 KB
        a shutter          about  9 KB, and a panel on the Lock Screen has two
-       a curtain          about  5 KB, and a panel in the island has one
+       a curtain          about  5 KB, and a panel in the island has two
        the rest of a panel   20 KB or so
 
    (A shutter is a progress bar. So is a curtain, but a bar that is only a
@@ -744,7 +765,8 @@ struct MinutesLeft: View {
     private let font = Font.system(size: 13, weight: .semibold).monospacedDigit()
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 2) {
+        // a word space: at 2 the minutes ran into "min" on the Mac
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
             Text("00")
                 .font(font)
                 .hidden()
