@@ -52,7 +52,7 @@ struct LockScreenSettings: View {
             if case .showing = status {
             } else if status != .notAllowed {
                 Button("Show now") {
-                    Task { status = await ClassActivityManager.refresh(showNow: true) }
+                    Task { status = await ClassActivityManager.refresh(showNow: .todayOrNext) }
                 }
                 .font(.body.weight(.semibold))
                 .foregroundStyle(.tint)

@@ -11,7 +11,7 @@ struct StartClassesIntent: LiveActivityIntent {
 
     func perform() async throws -> some IntentResult {
         ClassActivityManager.isEnabled = true
-        await ClassActivityManager.refresh(showNow: true)
+        await ClassActivityManager.refresh(showNow: .today)
         return .result()
     }
 }

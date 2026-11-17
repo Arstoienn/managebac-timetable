@@ -74,6 +74,19 @@ enum ClassActivityManager {
         case everything
     }
 
+    /// What to put up at once, without waiting for the time it goes up.
+    enum ShowNow {
+        case nothing
+        /// Today's, while there is some of it left.
+        case today
+        /* Today's; or, once today is over or there is no school today, the
+           next school day's. That one stays booked for its morning as well:
+           the system takes a Live Activity out of the island eight hours
+           after it goes up, so one put up the evening before would be gone
+           by the time school starts. */
+        case todayOrNext
+    }
+
     @MainActor private static var queue: Task<Status, Never>?
 
     /* Put things as they should be at `now`: take down any day that is over,
@@ -87,7 +100,7 @@ enum ClassActivityManager {
        there is no telling that case from one that never came up — and of
        the two mistakes, bringing back what was cleared is the smaller. */
     @MainActor @discardableResult
-    static func refresh(now: Date = .now, showNow: Bool = false, reset: Reset = .nothing) async -> Status {
+    static func refresh(now: Date = .now, showNow: ShowNow = .nothing, reset: Reset = .nothing) async -> Status {
         let previous = queue
         let task = Task { @MainActor () -> Status in
             _ = await previous?.value
@@ -97,7 +110,7 @@ enum ClassActivityManager {
         return await task.value
     }
 
-    private static func settle(now: Date, showNow: Bool, reset: Reset) async -> Status {
+    private static func settle(now: Date, showNow: ShowNow, reset: Reset) async -> Status {
         #if DEBUG
         if isTesting { return .off }
         #endif
@@ -117,28 +130,46 @@ enum ClassActivityManager {
         guard isAllowed else { return .notAllowed }
 
         var status = Status.idle
+        let showToday = showNow != .nothing
         // today, while there is still some of it left
         if let today = ClassActivityAttributes(day: now, made: now), let last = today.blocks.last, last.end > now {
             let goesUp = startTime(on: now)
+            /* Put up the evening before and then come up again at its time,
+               today is up twice; the one from the evening before goes, as it
+               is the one the system will take out of the island first. */
+            let up = live.filter { isFor($0, now) && $0.activityState != .pending }
+            for early in up.sorted(by: { $0.attributes.made < $1.attributes.made }).dropLast() {
+                await end(early)
+            }
             if let existing = live.first(where: { isFor($0, now) }) {
-                if existing.activityState == .pending, showNow || goesUp <= now {
+                if existing.activityState == .pending, showToday || goesUp <= now {
                     // booked for later today, and wanted now
                     await end(existing)
                     if (try? start(today)) != nil { status = .showing(today.day) }
                 } else {
                     status = existing.activityState == .pending ? .booked(goesUp) : .showing(today.day)
                 }
-            } else if showNow || goesUp <= now {
+            } else if showToday || goesUp <= now {
                 if (try? start(today)) != nil { status = .showing(today.day) }
             } else if (try? book(today, at: goesUp)) != nil {
                 status = .booked(goesUp)
             }
         }
-        // and the next school day
+        // and the next school day: booked for its morning, and perhaps up already
         if let next = nextDay, let day = ClassActivityAttributes(day: next, made: startTime(on: next)) {
             let goesUp = startTime(on: next)
-            let booked = live.contains { isFor($0, next) } || (try? book(day, at: goesUp)) != nil
-            if booked, status == .idle { status = .booked(goesUp) }
+            let booked = live.contains { isFor($0, next) && $0.activityState == .pending }
+                || (try? book(day, at: goesUp)) != nil
+            if status == .idle {
+                if live.contains(where: { isFor($0, next) && $0.activityState != .pending }) {
+                    status = .showing(day.day)
+                } else if showNow == .todayOrNext, let early = ClassActivityAttributes(day: next, made: now),
+                          (try? start(early)) != nil {
+                    status = .showing(day.day)
+                } else if booked {
+                    status = .booked(goesUp)
+                }
+            }
         }
         return status
     }
