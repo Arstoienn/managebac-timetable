@@ -562,3 +562,15 @@ enum Timetable {
         return dates.filter { $0 > now }.sorted()
     }
 }
+
+#if os(macOS)
+/* Date's own <= and >= are new in the macOS 27.2 SDK, and a build reaches
+   for them whenever the system says it is 27.2. The 27.2 beta this Mac was
+   left on says so but has neither, and the app fell over on its first
+   comparison of two times. These, in the app itself, are used in their
+   place; they can go once the Mac has the release. */
+extension Date {
+    static func <= (a: Date, b: Date) -> Bool { !(b < a) }
+    static func >= (a: Date, b: Date) -> Bool { !(a < b) }
+}
+#endif
