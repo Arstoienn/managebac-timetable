@@ -39,6 +39,12 @@ struct SettingsPanel: View {
                         LockScreenSettings(now: context.date)
                     }
 
+                    if IdleMode.isPad {
+                        SettingsSection("Idle Screen", symbol: "moon.stars") {
+                            IdleSettings()
+                        }
+                    }
+
                     SettingsSection("Reminders", symbol: "bell.badge") {
                         Toggle(isOn: $reminders) {
                             VStack(alignment: .leading, spacing: 2) {
@@ -99,7 +105,7 @@ struct SettingsPanel: View {
                         }
                         .font(.body.weight(.semibold))
                         .foregroundStyle(.tint)
-                        Text("Read from the school's published timetable on \(TimetableData.readOn) (\(TimetableData.edition)). Week 2 is the week of Mon 7 Sep; the rest alternate.")
+                        Text("Read from the school's published timetable on \(TimetableData.readOn) (\(TimetableData.edition)). The week of Mon 7 Sep is an even week; the rest alternate.")
                         Divider()
                         Text("Holidays are Taiwan's national holidays from the government office calendars for 2026 and 2027.")
                         Divider()

@@ -212,8 +212,14 @@ enum Timetable {
     static let anchor = DateComponents(year: 2026, month: 9, day: 7)
 
     static let dayNames = ["Mon", "Tue", "Wed", "Thu", "Fri"]
-    /// The two halves of the fortnight, marked as the dock marks them.
-    static let weekMarks = ["\u{0661}", "\u{0662}"]
+
+    /* What a week of the fortnight is called. The published timetable has
+       Week 1 and Week 2; they are the odd and the even weeks of the term,
+       counted from its first, which was a Week 1 (see `week(of:)`), and are
+       called that everywhere, which says more. */
+    static func weekName(_ week: Int) -> String { week == 0 ? "Odd week" : "Even week" }
+    /// The same, where there is room for one word.
+    static let weekMarks = ["Odd", "Even"]
 
     static var calendar: Calendar {
         var cal = Calendar(identifier: .gregorian)

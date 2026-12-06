@@ -29,7 +29,7 @@ struct ClassActivityAttributes: ActivityAttributes {
         var short: String
     }
 
-    /// "Mon · Week 2"
+    /// "Mon · Even week"
     var day: String
     var blocks: [Block]
     /// When the activity was made, which the wait for the first bell counts from.
@@ -46,7 +46,7 @@ extension ClassActivityAttributes {
     init?(day date: Date, made: Date = .now) {
         let segments = Timetable.day(of: date)
         guard let first = segments.first else { return nil }
-        self.day = "\(Timetable.dayNames[first.cycleDay % 5]) · Week \(first.cycleDay / 5 + 1)"
+        self.day = "\(Timetable.dayNames[first.cycleDay % 5]) · \(Timetable.weekName(first.cycleDay / 5))"
         self.made = made
         self.blocks = segments.map { item in
             let segment = item.segment

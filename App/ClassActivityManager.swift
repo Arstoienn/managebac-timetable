@@ -251,7 +251,7 @@ enum ClassActivityManager {
                                           end: start.addingTimeInterval(Double(index + 1) * blockSeconds),
                                           isLesson: n.4, tint: n.2, short: n.3)
         }
-        return ClassActivityAttributes(day: "Test · Week 0", blocks: blocks, made: .now)
+        return ClassActivityAttributes(day: "Test · Odd week", blocks: blocks, made: .now)
     }
 
     /// Books the made-up day to start `seconds` from now, to check the system starts it.

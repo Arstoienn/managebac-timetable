@@ -238,13 +238,13 @@ struct SetupView: View {
                     VStack(alignment: .leading, spacing: 12) {
                         Text(club.subject)
                             .font(.headline)
-                        clubFields(club.splits ? "Week 1 club" : "Club name", $club.first, typed: $club.firstTyped,
+                        clubFields(club.splits ? "Odd-week club" : "Club name", $club.first, typed: $club.firstTyped,
                                    teachers: teachers(of: club.subject, week: club.splits ? 0 : nil))
                         if club.splits {
-                            clubFields("Week 2 club", $club.second, typed: $club.secondTyped,
+                            clubFields("Even-week club", $club.second, typed: $club.secondTyped,
                                        teachers: teachers(of: club.subject, week: 1))
                         }
-                        Toggle("A different club in Week 2", isOn: $club.splits.animation(.snappy))
+                        Toggle("A different club in even weeks", isOn: $club.splits.animation(.snappy))
                             .font(.subheadline)
                     }
                     .padding(18)

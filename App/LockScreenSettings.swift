@@ -10,6 +10,8 @@ struct LockScreenSettings: View {
     @AppStorage(ClassActivityManager.enabledKey) private var enabled = false
     @AppStorage(ClassActivityManager.startKey) private var startMinutes = 6 * 60
     @State private var status = ClassActivityManager.Status.off
+    /// Set for a moment after the button is tapped, so that it says it was.
+    @State private var justShown = false
     @Environment(\.scenePhase) private var scenePhase
 
     private var startTime: Binding<Date> {
@@ -44,23 +46,40 @@ struct LockScreenSettings: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { status = await ClassActivityManager.refresh() } }
         }
+        if status != .notAllowed {
+            Button(action: showNow) {
+                Label(justShown ? "Shown" : "Show on Lock Screen now",
+                      systemImage: justShown ? "checkmark" : "lock.rectangle.on.rectangle")
+                    .contentTransition(.symbolEffect(.replace))
+                    .font(.body.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 4)
+            }
+            .buttonStyle(.borderedProminent)
+        }
         if enabled {
             Divider()
             DatePicker("Goes up at", selection: startTime, displayedComponents: .hourAndMinute)
                 .font(.body)
                 .foregroundStyle(.primary)
-            if case .showing = status {
-            } else if status != .notAllowed {
-                Button("Show now") {
-                    Task { status = await ClassActivityManager.refresh(showNow: .todayOrNext) }
-                }
-                .font(.body.weight(.semibold))
-                .foregroundStyle(.tint)
-            }
             Divider()
             Text("It follows the bells by itself: the class you're in, the time left, and what's next. iOS keeps it in the Dynamic Island for 8 hours and on the Lock Screen for 12.")
             Text("Each time you open this app the next school morning is set up. To have it happen without opening the app, add a Shortcuts automation that runs Start Classes each morning.")
             Text("Swiping it off the Lock Screen clears it until the app is next opened.")
+        }
+    }
+
+    /* Puts the day on the Lock Screen at once, switching it on if it was
+       off: today's while there is some of it left, and after that the next
+       school day's. One already up is taken down and made again, so that it
+       is drawn afresh by this build of the app. */
+    private func showNow() {
+        enabled = true
+        withAnimation(.snappy) { justShown = true }
+        Task {
+            status = await ClassActivityManager.refresh(showNow: .todayOrNext, reset: .everything)
+            try? await Task.sleep(for: .seconds(2))
+            withAnimation(.snappy) { justShown = false }
         }
     }
 

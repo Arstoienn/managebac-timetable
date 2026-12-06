@@ -350,9 +350,10 @@ struct NextLine: View {
 
 // MARK: - The ten days
 
-/* Each week gets a row of its own, marked ١ and ٢ in the gutter as the dock
-   marks them. The published timetable numbers Week 1's columns and names
-   Week 2's, so the rows carry 1-5 and Mon-Fri. */
+/* Each week gets a row of its own, marked Odd and Even in the gutter (they
+   were ١ and ٢, as the dock marks them, and said less). The published
+   timetable numbers Week 1's columns and names Week 2's, so the rows carry
+   1-5 and Mon-Fri. */
 struct DayPicker: View {
     @Binding var picked: Int?
     let shown: Int
@@ -367,9 +368,13 @@ struct DayPicker: View {
             ForEach(0..<2, id: \.self) { week in
                 HStack(spacing: 6) {
                     Text(Timetable.weekMarks[week])
-                        .font(DayPicker.big ? .system(size: 14.5) : .title3)
+                        .font(DayPicker.big ? .system(size: 12, weight: .semibold) : .caption.weight(.semibold))
                         .foregroundStyle(.secondary)
-                        .frame(width: 24)
+                        // one line, smaller if a large text size won't fit it:
+                        // the gutter is the same width on both rows, so the days line up
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                        .frame(width: DayPicker.big ? 36 : 34)
                         .accessibilityHidden(true)
                     ForEach(0..<5, id: \.self) { weekday in
                         dayButton(week * 5 + weekday)
@@ -414,7 +419,7 @@ struct DayPicker: View {
             .contentShape(.capsule)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(Timetable.dayNames[weekday]), Week \(week + 1)" + (holiday.map { ", no class, \($0.name)" } ?? ""))
+        .accessibilityLabel("\(Timetable.dayNames[weekday]), \(Timetable.weekName(week))" + (holiday.map { ", no class, \($0.name)" } ?? ""))
         .accessibilityAddTraits(isShown ? .isSelected : [])
     }
 }
@@ -478,7 +483,7 @@ struct DayCard: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
     }
 
-    /// Which day the list underneath is: "Tomorrow · Monday · Week 2", with
+    /// Which day the list underneath is: "Tomorrow · Monday · Even week", with
     /// the way back to the clock once a day has been picked by hand.
     private var header: some View {
         let lead: String? = day == today ? "Today"
@@ -491,7 +496,7 @@ struct DayCard: View {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(lead == name ? name : lead ?? name)
                     .font(.dayTitle)
-                Text((lead == nil || lead == name ? "" : name + " · ") + "Week \(day / 5 + 1)")
+                Text((lead == nil || lead == name ? "" : name + " · ") + Timetable.weekName(day / 5))
                     .font(.dayTitleDetail)
                     .foregroundStyle(.secondary)
             }
@@ -543,7 +548,7 @@ extension Font {
         #endif
     }
 
-    /// The day card's title, "Today", and what follows it, "Friday · Week 2".
+    /// The day card's title, "Today", and what follows it, "Friday · Even week".
     static var dayTitle: Font {
         #if os(macOS)
         .system(size: 21, weight: .bold)
@@ -735,6 +740,7 @@ struct LessonRow: View {
     let minutesLeft: Int
     var metrics = RowMetrics()
     @State private var showsHomework = false
+    @State private var showsSchool = false
 
     var body: some View {
         Button {
@@ -748,6 +754,9 @@ struct LessonRow: View {
             HomeworkList(segment: segment, now: .now)
         }
         .accessibilityHint("Shows its homework")
+        .sheet(isPresented: $showsSchool) {
+            SchoolView(rooms: segment.schoolRooms, tint: segment.tint)
+        }
     }
 
     private var row: some View {
@@ -788,6 +797,20 @@ struct LessonRow: View {
                         .foregroundStyle(segment.tint)
                 }
                 HomeworkBadge(segment: segment, tint: segment.tint)
+                if !segment.schoolRooms.isEmpty {
+                    Button {
+                        showsSchool = true
+                    } label: {
+                        Image(systemName: "building.2.fill")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(segment.tint)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(segment.tint.opacity(0.16), in: .capsule)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Where it is in school")
+                }
             }
         }
         .padding(.vertical, 10)

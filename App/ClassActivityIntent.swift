@@ -22,5 +22,9 @@ struct TimetableShortcuts: AppShortcutsProvider {
                     phrases: ["Start classes in \(.applicationName)", "Show my classes in \(.applicationName)"],
                     shortTitle: "Start Classes",
                     systemImageName: "calendar.day.timeline.left")
+        AppShortcut(intent: OpenIdleScreenIntent(),
+                    phrases: ["Open the idle screen in \(.applicationName)", "Show my room in \(.applicationName)"],
+                    shortTitle: "Open Idle Screen",
+                    systemImageName: "moon.stars")
     }
 }

@@ -7,7 +7,9 @@ group: the first time it opens it asks who you are and which classes are
 yours, and lays out your own timetable. Built with
 the iOS 27 SDK (Xcode 27); runs on iOS 26 and later. There is an Apple Watch
 app with it, and a Mac app with the same page in a window and the class that
-is on in the menu bar: see [On the Mac](#on-the-mac).
+is on in the menu bar: see [On the Mac](#on-the-mac). On an iPad it has an
+idle screen for the bedside, a pixel-art bedroom with the clock on its wall:
+see [On the iPad](#on-the-ipad).
 
 The userscript it comes from:
 [ManageBac Reimagined](https://github.com/Tiger0821/ManageBac-Reimagined).
@@ -49,7 +51,7 @@ The first time the app is opened it asks a few questions, one to a page:
 4. **SL revision**, if any of the classes you picked has a revision class.
 5. **Your clubs.** The timetable only says "Service Clubs" and "Academic
    Clubs"; put in what yours are called, with a room if you like, and a
-   different club for Week 2 if yours alternate. Or leave them blank. The
+   different club for even weeks if yours alternate. Or leave them blank. The
    teacher is picked from a menu of the teachers the school's timetable has
    in that slot for your form — that week's, or both weeks' for a club that
    is the same in each — or typed after **Custom…** for someone not on it.
@@ -75,6 +77,9 @@ options, the questions follow.
 - The next national holiday: whole days while it is more than a day away, then
   hours, minutes and seconds. The three after it are listed underneath.
 - A picker for any of the ten days in the cycle, and that day's timetable.
+  The timetable's Week 1 and Week 2 are called the odd and the even week
+  everywhere in the app (the term's weeks counted from its first, a Week 1),
+  and the picker's two rows are marked Odd and Even.
   Tap a class in it for its homework.
 - Your homework from ManageBac, soonest first — see [Homework](#homework).
 - The weather outside, painted behind it all as pixel art — see
@@ -144,7 +149,12 @@ It changes with every bell by itself.
 The island counts to the end of the class, so through a double period it is
 one countdown; the Lock Screen counts to the end of the period. In a short
 break the Lock Screen names the class to come and counts down to it, to the
-second; the island names it and gives the time it starts.
+second; the island names it and gives the time it starts. Pulled open, the island
+is set out as the dimmed Lock Screen is: when the class ends, big ("until
+14:25"), then the class and its room; in a break, when it ends and the
+class to come under "up next" (`IslandOpen`). It gives the end and not the
+minutes, which its closed ends already count: a countdown for each stage
+there as well was more than the drawing has room for.
 
 On a paired Apple Watch the Live Activity shows in the Smart Stack as the
 day's name and a countdown of how long school has left, and no more. (The
@@ -171,8 +181,15 @@ on in Settings to see it sooner.
   in the island until 14:00 and on the Lock Screen until 18:00.
 - **Swiping it away** clears it until the app is next opened. The switch is
   how to turn it off.
-- With the screen dimmed, iOS shows a countdown's minutes and leaves the
-  seconds as dashes.
+- **With the screen dimmed** (Always On) the Lock Screen shows a lighter
+  panel, the same size as the lit one: the whole minutes left, big, then the
+  class and its room. In a break or at lunch it is the class to come, under
+  "up next", with "(break)" or "(lunch)" small above "min". Before the first
+  bell it gives the bell's time, and counts down to it for the last hour
+  (`DimPanel`).
+- **Show on Lock Screen now**, in Settings, puts the day up at once (and
+  switches it on if it was off); one already up is taken down and made
+  again, drawn afresh.
 
 ### How it changes by itself
 
@@ -215,12 +232,20 @@ The limit to design within: the system saves a Live Activity's drawing to a
 file and silently shows nothing if it is over 2,000,000 bytes (1,953 KB), and
 what fills it is countdowns (about 40 KB each) and bars. iOS 27 saves the
 same drawing about an eighth larger than iOS 26, so it is the one to measure
-on. For 11B's ten days, measured on iOS 27.0 on 22 Oct 2026:
+on. For 11B's ten days, measured on iOS 27.0 on 22 Oct 2026, and again on
+26 Nov with the dimmed panel:
 
-| | iOS 27.0 |
-|---|---|
-| lightest day (13 blocks) | 1,510 KB |
-| fullest day (16 blocks) | 1,857 KB |
+| | 22 Oct | 26 Nov |
+|---|---|---|
+| lightest day (13 blocks) | 1,510 KB | 1,507 KB |
+| fullest day (16 blocks) | 1,857 KB | 1,830 KB |
+
+The system draws the Lock Screen twice, lit and dimmed (`isLuminanceReduced`
+is in the saved file's environment, alongside light and dark), and keeps
+both. The dimmed drawing was the full panel over again, 693 KB of the fullest
+day; the dimmed panel in its place costs some 673 KB, so the day came out a
+little lighter. (Before it, the fullest day had crept to 1,850 KB, with the
+Lock Screen's countdowns counting to a time rather than over a range.)
 
 That is with the short breaks counting down on the Lock Screen, which added
 some 23 KB a break (the fullest day has five), and with the shutters and
@@ -235,15 +260,48 @@ A day of more than sixteen blocks drops the island's minutes, which is some
 300 KB lighter (`affordsMinutes`). Anything added to the Live Activity should be weighed the
 same way before it is trusted: the saved file is the `.activity-archive` under
 the simulator's `Containers/Data/PluginKitPlugin/…/SystemData/com.apple.chrono/activities`.
+When the system won't take a drawing, the simulator's log says so (`chronod`:
+"Returned timeline could not be accepted") and the activity is dismissed.
+
+**Check on a phone, too.** On 26 Nov the simulator (iOS 27.0) took every
+day, and the user's iPhone 16 Pro Max on iOS 27.2.1 showed nothing on its
+fullest days, or showed them for twenty seconds and took them down; the
+app was told nothing, and the day came back each time the app was opened.
+The phone draws the line lower than the simulator. What got its fullest
+days back, in turn:
+- no lit panels laid out again, unseen, under the dimmed one to take their
+  height (a height given outright instead, `LockScreenPanel.height`);
+- the island drawn only lit (`LitOnly`): its dimmed copy, never seen, was
+  saved apart, some 165 KB;
+- short breaks on the Lock Screen not counted to the second;
+- black where a placeholder is asked for (`NotPlaceholder`): the system
+  saves a placeholder copy of every drawing, in grey bars, and that was
+  some 270 KB of the fullest day. Drawn in full instead it was more, not
+  less.
+That brought the fullest day to some 1,265 KB in the simulator, and the
+phone showed it. A day the simulator put at 1,370 KB had always shown on
+the phone, and one at 1,430 KB had not, as things were then. To try a day on the phone, launch a debug build with
+`xcrun devicectl device process launch --device <udid> --terminate-existing
+--environment-variables '{"LIVE_TEST":"size:7"}' com.tigercho.ManageBacTimetable`,
+open another app, and look for the graduation cap in the island
+(`xcrun devicectl device capture screenshot`). Give the first try after an
+install longer: the first drawing is slower.
 
 The minutes in the island are a countdown with its seconds clipped off
 (`MinutesLeft`). A text formatted to read "32 min" is not kept up to date in
-a Live Activity; a countdown is.
+a Live Activity; a countdown is. The dimmed panel's minutes are one too,
+clipped from the other side (`DimMinutes`), since on a dim screen what comes
+after the minutes is drawn differently: "31:--" for some countdowns, the unit
+for others. A countdown left to size itself (`fixedSize`) is drawn nowhere at
+all; give it a box.
 
 To try it without waiting for a bell, run a debug build with `LIVE_TEST` set
 in the scheme's environment: a number starts a made-up day with blocks that
 many seconds long; `day` starts the next real school day now; `size:3` starts
-the day three days from now as it would be booked, to weigh it.
+the day three days from now as it would be booked, to weigh it. The iPhone
+16 Pro Max simulator has Always On: locked, its Lock Screen shows the dimmed
+panel (the wallpaper is left bright, and the clock goes flat), and woken it
+shows the lit one.
 
 ## On the Apple Watch
 
@@ -397,7 +455,7 @@ Lock Screen the Mac does in the menu bar. It runs on macOS 26 and later.
   clicked, shows its homework in a popover. A box is half a window wide, so
   the phone's small print reads small across it: the day picker, the boxes'
   titles ("NOW", "NEXT HOLIDAY", "HOMEWORK") and the day's title ("Today ·
-  Friday · Week 2") are larger on the Mac (`Font.boxTitle`, `Font.dayTitle`).
+  Friday · Even week") are larger on the Mac (`Font.boxTitle`, `Font.dayTitle`).
 - **Appearance**, in Settings, is the weather sky or Liquid Glass
   (`Mac/MacBackdrop.swift`), picked from two pictures as System Settings
   shows Light and Dark. Under glass the window is see-through, and the
@@ -497,6 +555,101 @@ group, so the App IDs the team already has cover it; Xcode makes Mac profiles
 for them the first time, and registers the Mac. Those last seven days on the
 free team, as the phone's do, and the app has to be built again after that.
 
+## On the iPad
+
+The iPhone app runs on the iPad too, and there it has an idle screen of its
+own: the iPhone's StandBy, which the iPad hasn't got, done as pixel art. It
+is a bedroom at midnight, in the purples and pinks of the late-night pixel
+art it takes after:
+
+- **The clock** in the middle of the wall, set as a Japanese poster sets
+  a time: big Mincho numerals in white with a hard shadow, and a small pink
+  時 and 分 (Hiragino Mincho W6, which comes with the iPad, drawn with its
+  edges left hard). Under it, the date on a magenta label and the weather,
+  in heavy gothic (`HeavyType.swift`). The clock takes the open wall between
+  the window and the popup.
+- **The room** is drawn flat, the way pixel art is drawn by hand: two
+  tones of midnight purple with a rail and panels, floorboards deeper
+  towards the front, and the lamp's light a hard-edged cone. The first
+  version lit everything with soft stippled glows and looked machine-made.
+  Eleven other looks for the room (`RoomStyles.swift`) and ten other clock
+  faces (`ClockFaces.swift`) are kept; `RoomView.style` and `RoomView.face`
+  in `IdleScreen.swift` pick the ones used.
+- **The window** shows the sky outside, painted as the page's sky is
+  (`Common/PixelSky.swift`): sun or moon, stars, clouds, rain, snow, and a
+  bird going past now and then.
+- **People in the room.** Three girls of the app's own — not anyone's
+  characters — and a black cat. They wander about, sit on the rug, look out
+  of the window and sit at the desk; with homework due in the next two days
+  the one who lives here reads and works at her desk more; with music
+  playing everyone dances by the boombox and the monitor shows an equaliser.
+  Friends drop by now and then and go home again. At night she goes to bed
+  and the cat curls up at her feet. Tap any of them and they answer: a wave
+  and a heart, or a startled cat.
+- **The popup** at the top right, made like an old computer's windows:
+  purple title bar, a heart, a close box, bevelled buttons with their key in
+  brackets. Every nine seconds the next one pops up: the next school day's
+  classes (Tomorrow after the last bell, Monday from Friday evening,
+  holidays skipped), homework from ManageBac, the agenda, and what is
+  playing. Back and Next turn them by hand (B and N on a keyboard) and hold
+  them for half a minute; the close box puts them away for a minute.
+- **Three pages**, a swipe apart: the room; then what is playing, the
+  whole screen of it (the cover big, the song, a bar of blocks for how far
+  through, the buttons and an equaliser); then everything at once, the next
+  school day, homework, the agenda and the music each in a window of its
+  own. The popup over the room and every window can be dragged anywhere and
+  stay where they are put. **EXIT**, bottom left on every page (Escape on a
+  keyboard), closes the idle screen.
+- **The agenda** is Apple's Reminders: added from the phone, the Mac, Siri
+  or the iPad and kept in step by iCloud. An app's own list couldn't be,
+  signed with a free Apple ID, which has no iCloud for apps. Tap one to tick
+  it off. Which list it shows is picked in Settings.
+- **Music** is what the Music app is playing, with its cover shrunk to 24
+  pixels and stippled into the room's colours, and play, pause and skip. It
+  is the system's own player, so it needs no developer account, only permission
+  to see what is playing; other apps' music (Spotify) isn't shown to apps.
+- **At night** — between the times in Settings, 23:00 to 06:30 unless
+  changed — the whole screen turns dim red, as StandBy's Night Mode does,
+  and the brightness is turned right down; it is put back in the morning,
+  when the idle screen closes, or when the app goes to the back. Apps can't
+  read the light sensor, so it goes by the clock.
+- **The screen moves** a pixel or two every couple of minutes, as StandBy
+  does: the iPad mini (A20 Pro) is OLED, and a clock left in one place all
+  night would mark it.
+
+**Turning it on.** An app can't open itself when it is plugged in, so a
+Shortcuts automation does: Shortcuts › Automation › New › Charger › Is
+Connected › Run Immediately, then add Timetable's **Open Idle Screen**. With
+Timetable open and **Show when charging** on in Settings (it is, to begin
+with), plugging in puts the idle screen up and keeps the screen from
+sleeping, and unplugging takes it down. **Open the idle screen now** in
+Settings, or the Shortcuts action, puts it up on the battery as well; it
+then stays until it is closed. Closed while charging, it stays closed until
+the iPad is next plugged in or the app next brought back.
+
+The iPad needs its own ManageBac sign-in for the homework, in Settings, as
+the phone did.
+
+To try it in a simulator, run a debug build with `IDLE_TEST` in the scheme's
+environment, words separated by commas: `on` puts it up, `night` or `day`
+fixes the time, `music` plays a made-up song. There is no simulator of the
+iPad mini (A20 Pro); the iPad mini (A17 Pro) one is within a few points of
+it.
+
+How it is made, in `App/Idle/`: `RoomWorld.swift` is where everything goes
+and what everyone is doing, `RoomPainter.swift` paints the room, everything
+that holds still once and kept, `Sprites.swift` is the people and the cat,
+each head drawn by hand on a twelve by eleven grid, `RoomCanvas.swift` the
+frame and the pixel font (five by seven, drawn by hand; Chinese falls back
+to the system font drawn small with hard edges), `RetroPopup.swift` the
+popup, `Agenda.swift` and `NowPlaying.swift` Reminders and Music,
+`ClockFaces.swift` the clock's faces and `HeavyType.swift` the date's
+lettering, `RoomStyles.swift` the room's looks,
+`IdleMode.swift` when it is up and the Shortcuts action, `IdleScreen.swift`
+the screen, and `IdleSettings.swift` its part of Settings. Nothing is an
+image file: like the sky, the room is worked out and painted a pixel at a
+time, about twelve frames a second.
+
 ## Homework
 
 Each class's homework comes from the school's ManageBac
@@ -508,10 +661,17 @@ class with something due in the week ahead has a small count at the end of its
 row. The **Homework** box lists the six due soonest across every class.
 
 - **Signing in** is on ManageBac's own page, in a sheet inside the app
-  (`ManageBacSignIn`): the password goes to ManageBac and the app never sees
-  it. Tick "Remember me for 30 days" on that page, or the session ends when
-  the app quits; after the thirty days the box says "Signed out" and asks
-  again. The iPhone and the Mac are each signed in on their own.
+  (`ManageBacSignIn`). Tick "Remember me for 30 days" on that page, or the
+  session ends when the app quits; after the thirty days the box says "Signed
+  out" and asks again. The iPhone and the Mac are each signed in on their own.
+  On the iPhone and iPad, the login that got in is kept in the device's
+  keychain (`SavedLogin`): on that device alone, never in iCloud or a backup,
+  only while it has a passcode, and read only after Face ID. The first time,
+  filling the form in with the phone's Passwords signs in at once, with no
+  tap on "Sign in"; every time after, one look fills it in and signs in. The
+  login stays after **Sign Out**, to sign back in with, until **Forget** on
+  the sign-in page or a password ManageBac turns down. On the Mac the
+  password goes to ManageBac and the app never sees it.
 - **Reading** is done from inside a ManageBac page, as the userscript's "Due
   today" does it: the calendar page is opened out of sight with the session,
   and from there the app fetches `/student/events.json` (every task, its due
@@ -715,7 +875,8 @@ The widgets do not show the weather and still use no network.
   included. `SettingsPanel.swift` is the settings page and the edge swipe that
   brings it in. `ClassActivityManager.swift` starts and books the Live
   Activity, `LockScreenSettings.swift` is its switch, and
-  `ClassActivityIntent.swift` is the Shortcuts action.
+  `ClassActivityIntent.swift` is the Shortcuts action. `Idle/` is the
+  iPad's idle screen (see [On the iPad](#on-the-ipad)).
 - `Page/` — what the phone and the Mac both put on the page, in
   `PageParts.swift`: date and clock, the sky strip, Now card, holiday card,
   the ten-day picker and the day's card. `SetupView.swift` is setup, for both.

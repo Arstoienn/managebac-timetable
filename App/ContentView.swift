@@ -48,6 +48,8 @@ struct ContentView: View {
     @State private var settingsOpen = false
     /// While a finger is pulling it: how far across it is, 0 (away) to 1.
     @State private var pull: CGFloat?
+    /// The iPad's idle screen, up in place of the page while it is charging.
+    private var idle = IdleMode.shared
 
     private var boxOrder: Binding<[Box]> {
         Binding {
@@ -60,7 +62,11 @@ struct ContentView: View {
     var body: some View {
         let _ = homework.signingIn
         Group {
-            if let profile {
+            if profile != nil, idle.showing {
+                // the page goes while the room is up, sky and all: one sky painting at a time
+                IdleScreen(weather: weather)
+                    .transition(.opacity)
+            } else if let profile {
                 GeometryReader { geo in
                     let span = geo.size.width + geo.safeAreaInsets.leading + geo.safeAreaInsets.trailing
                     let across = pull ?? (settingsOpen ? 1 : 0)

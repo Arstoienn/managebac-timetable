@@ -22,20 +22,24 @@ struct ClassLiveActivity: Widget {
             let day = context.attributes
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.bottom) {
-                    DaySummary(day: day)
+                    LitOnly { IslandOpen(day: day) }
                 }
             } compactLeading: {
-                TimeSwitch(stages: day.labelStages, alignment: .leading) { stage in
-                    IslandLabel(day: day, stage: stage)
+                LitOnly {
+                    TimeSwitch(stages: day.labelStages, alignment: .leading) { stage in
+                        IslandLabel(day: day, stage: stage)
+                    }
                 }
             } compactTrailing: {
                 if day.affordsMinutes {
-                    TimeSwitch(stages: day.minuteStages, alignment: .trailing) { stage in
-                        IslandMinutes(day: day, stage: stage)
+                    LitOnly {
+                        TimeSwitch(stages: day.minuteStages, alignment: .trailing) { stage in
+                            IslandMinutes(day: day, stage: stage)
+                        }
+                        // one width for every stage, so the ones in hiding sit
+                        // exactly behind the one that is showing
+                        .frame(width: 50)
                     }
-                    // one width for every stage, so the ones in hiding sit
-                    // exactly behind the one that is showing
-                    .frame(width: 50)
                 }
             } minimal: {
                 /* Where another app has the island too and this is cut down
@@ -54,6 +58,42 @@ struct ClassLiveActivity: Widget {
     }
 }
 
+/* The island's parts are drawn only for a lit screen. The system saves a
+   dimmed copy of the island as well as of the Lock Screen, but with the
+   screen dimmed it is the Lock Screen that shows the day, not the island;
+   and the dimmed copies of the island's countdowns, unlike the lit, are
+   saved apart. On an iPhone on iOS 27.2 the fullest days were then more
+   than it would show. */
+struct LitOnly<Content: View>: View {
+    @Environment(\.isLuminanceReduced) private var dimmed
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        if !dimmed { NotPlaceholder { content() } }
+    }
+}
+
+/* Plain black where the system asks for a placeholder: it saves one more
+   copy of every drawing for that, set in grey bars, as heavy as the rest
+   (drawn in full instead, as the plain one, it was 240 KB more on the
+   fullest day, not less). A placeholder stands in while a Live Activity is
+   still coming; black is what is there before it comes. */
+struct NotPlaceholder<Content: View>: View {
+    @Environment(\.redactionReasons) private var reasons
+    /// The height to stand at in its place, as the Lock Screen's box does.
+    var height: CGFloat? = nil
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        if reasons.contains(.placeholder) {
+            Color.black
+                .frame(minHeight: height)
+        } else {
+            content()
+        }
+    }
+}
+
 /// The Lock Screen's panel on the phone; the day strip on the Apple Watch.
 struct ActivityPanel: View {
     @Environment(\.activityFamily) private var family
@@ -62,7 +102,7 @@ struct ActivityPanel: View {
     var body: some View {
         switch family {
         case .small: DayStrip(day: day)
-        default: LockScreenPanel(day: day)
+        default: NotPlaceholder(height: LockScreenPanel.height) { LockScreenPanel(day: day) }
         }
     }
 }
@@ -228,6 +268,12 @@ struct TimeSwitch<Panel: View>: View {
                 }
                 Shutter.restored
             }
+            /* Not drawn as one (compositingGroup), though that would keep the
+               blending off whatever the panel is shown on: a Mac shows it,
+               when the iPhone's Live Activity in its menu bar is clicked, on
+               a white popup, where it all comes out white. Drawn as one, an
+               iPhone on iOS 27.2 showed a full day for some 20 seconds and
+               then took it down. */
         case .curtains:
             nest(from: 0)
         }
@@ -415,20 +461,53 @@ struct Curtain: View {
 // MARK: - Lock Screen
 
 struct LockScreenPanel: View {
+    /// The screen dimmed, as Always On leaves it.
+    @Environment(\.isLuminanceReduced) private var dimmed
     let day: ClassActivityAttributes
 
+    /* The box's height, lit and dimmed alike, so that it doesn't change
+       size as the screen dims: 142⅓ points, which is what the lit panel
+       comes to on a school day (an iPhone 16 Pro Max, iOS 27). A countdown
+       seems to be laid out with what it reads when the drawing is made, so
+       the lit panel's own height wandered by a few points with the time of
+       day; and the dimmed panel, which has less in it, was shorter. It was
+       first made as tall as the lit one by laying the lit panels out again,
+       unseen, under it: all of them, then four, then one. On an iPhone on
+       iOS 27.2 a full day was then not shown at all, with all four as with
+       all of them, though the simulator took every one. A height given
+       outright costs nothing. Only a minimum: a panel that needs more still
+       gets it. */
+    static let height: CGFloat = 142 + 1.0 / 3
+
     var body: some View {
-        TimeSwitch(stages: day.stages, by: .shutters) { stage in
-            Group {
-                switch stage {
-                case .before: BeforePanel(day: day, counts: false)
-                case .soon: BeforePanel(day: day, counts: true)
-                case .block(let index): BlockPanel(day: day, index: index)
-                case .after: AfterPanel(day: day)
-                }
+        Group {
+            if dimmed {
+                DimPanel(day: day)
+            } else {
+                Self.full(day)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
+        }
+        .frame(minHeight: Self.height)
+    }
+
+    /// The lit panel for one stage of the day, with its margins.
+    static func panel(_ day: ClassActivityAttributes, _ stage: Stage) -> some View {
+        Group {
+            switch stage {
+            case .before: BeforePanel(day: day, counts: false)
+            case .soon: BeforePanel(day: day, counts: true)
+            case .block(let index): BlockPanel(day: day, index: index)
+            case .after: AfterPanel(day: day)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+    }
+
+    /// The lit panel: every stage of the day, uncovered in turn.
+    static func full(_ day: ClassActivityAttributes) -> some View {
+        TimeSwitch(stages: day.stages, by: .shutters) { stage in
+            panel(day, stage)
         }
         .foregroundStyle(.white)
     }
@@ -507,11 +586,31 @@ struct BlockPanel: View {
                         .lineLimit(1)
                 }
                 Spacer(minLength: 8)
-                Text(timerInterval: block.start...block.end, countsDown: true)
-                    .font(.countdown(30))
-                    .multilineTextAlignment(.trailing)
-                    .foregroundStyle(tint)
-                    .frame(width: 110, alignment: .trailing)
+                if block.isShortBreak {
+                    /* A short break says how long it is, and the bar under
+                       it runs down, but it isn't counted to the second: its
+                       countdown, some 23 KB a break and five on the fullest
+                       day, was more than an iPhone on iOS 27.2 would take,
+                       which on those days showed nothing at all. */
+                    Text("\(Int((block.end.timeIntervalSince(block.start) / 60).rounded())) min")
+                        .font(.countdown(30))
+                        .foregroundStyle(tint)
+                        .frame(width: 110, alignment: .trailing)
+                } else {
+                    /* Counted to the end, not over the block's own range: on
+                       an iPad on iPadOS 27.2 a countdown whose range began
+                       after the day was drawn stood still at its full length
+                       all through the block, the bar under it going on
+                       regardless. One to a time is running from the moment
+                       it is drawn, and weighs the same (1,214,568 bytes for
+                       a day of 14 blocks, against 1,218,312). Before the
+                       block it reads more, but the panel is shut then. */
+                    Text(block.end, style: .timer)
+                        .font(.countdown(30))
+                        .multilineTextAlignment(.trailing)
+                        .foregroundStyle(tint)
+                        .frame(width: 110, alignment: .trailing)
+                }
             }
             ProgressView(timerInterval: block.start...block.end, countsDown: false) {
                 EmptyView()
@@ -569,7 +668,7 @@ struct BeforePanel: View {
                     }
                     Spacer(minLength: 8)
                     if counts {
-                        Text(timerInterval: min(from, first.start)...first.start, countsDown: true)
+                        Text(first.start, style: .timer)
                             .font(.countdown(30))
                             .multilineTextAlignment(.trailing)
                             .foregroundStyle(day.tint(first))
@@ -600,38 +699,402 @@ struct BeforePanel: View {
     }
 }
 
+/* After the last bell: "That's the day" set as a poster, in heavy, wide
+   capitals (SF Pro at its expanded width and blackest weight), and behind
+   it, in outline and too big for the panel, the day of the week as a
+   number, Monday 1 to Friday 5. Above the words, how many classes there
+   were and the day of the cycle; under them, how long ago the last bell
+   went.
+
+   Nothing in a Live Activity moves but a countdown and a bar, so what life
+   this has is in how it is laid out: the numeral cut off by the panel's
+   foot, the words tracked in tight. The dimmed panel (DimStage) has the
+   same, with the words in outline as well and without the countdown. */
 struct AfterPanel: View {
     let day: ClassActivityAttributes
 
     var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: 30))
-                .foregroundStyle(.green)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("That's the day")
-                    .font(.system(size: 20, weight: .bold))
-                Text("\(day.day) · \(day.blocks.filter(\.isLesson).count) classes done")
-                    .font(.system(size: 13))
-                    .foregroundStyle(.white.opacity(0.6))
-            }
-            Spacer()
-            /* Time since the last bell. It is here to be read, but it also
-               has a job: the Lock Screen is only redrawn while something is
-               counting, and with the last class's countdown finished there
-               would be nothing left to bring this panel into view. */
-            if let last = day.blocks.last {
-                VStack(alignment: .trailing, spacing: 0) {
-                    Text(last.end, style: .timer)
-                        .font(.countdown(17))
-                        .multilineTextAlignment(.trailing)
-                        .frame(width: 90, alignment: .trailing)
-                    Text("ago")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.white.opacity(0.6))
+        VStack(alignment: .leading, spacing: 0) {
+            Self.heading(day)
+            VStack(alignment: .trailing, spacing: 0) {
+                Self.words(outlined: false)
+                /* Time since the last bell. It is here to be read, but it
+                   also has a job: the Lock Screen is only redrawn while
+                   something is counting, and with the last class's
+                   countdown finished there would be nothing left to bring
+                   this panel into view. A countdown wants a box of its own
+                   (see DimMinutes), and this one is laid from the right, so
+                   that the box's spare room is on the side with nothing
+                   else in it and the count ends where "THE DAY" does.
+
+                   It is kept to one line. A countdown is laid out as it
+                   reads when the day is drawn, which is before the last
+                   bell, when it reads the hours still to go; a day drawn a
+                   week ahead (LIVE_TEST=size:7) read more than the box
+                   would hold, went onto a second line, and made this the
+                   tallest panel of the day, and the box every panel is
+                   shown in 9 points taller from the morning on. */
+                if let last = day.blocks.last {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text(last.end, style: .timer)
+                            .font(.countdown(11))
+                            .multilineTextAlignment(.trailing)
+                            .lineLimit(1)
+                            .frame(width: 60, alignment: .trailing)
+                        Text("AGO")
+                            .font(Self.wide(9, .bold))
+                            .foregroundStyle(.white.opacity(0.4))
+                    }
+                    .frame(maxHeight: .infinity, alignment: .bottom)
                 }
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background { Self.numeral(day, brightness: 0.4) }
+    }
+
+    /// SF Pro at its widest.
+    static func wide(_ size: CGFloat, _ weight: Font.Weight = .black) -> Font {
+        .system(size: size, weight: weight).width(.expanded)
+    }
+
+    /// The day of the week as a number: Monday 1 to Friday 5, and for a
+    /// made-up day at a weekend, Saturday 6 and Sunday 7. It is the day the
+    /// cycle's "Mon", "Tue" and so on name, as those are counted from the
+    /// date as well (Timetable.cycleDay).
+    static func weekday(of day: ClassActivityAttributes) -> Int? {
+        guard let first = day.blocks.first else { return nil }
+        // the calendar counts from Sunday, as 1
+        return (Timetable.calendar.component(.weekday, from: first.start) + 5) % 7 + 1
+    }
+
+    /// "6 CLASSES DONE   THU · WEEK 2", small, over the words.
+    static func heading(_ day: ClassActivityAttributes) -> some View {
+        HStack(spacing: 8) {
+            Text("\(day.blocks.filter(\.isLesson).count) CLASSES DONE")
+                .foregroundStyle(.white.opacity(0.6))
+            Text(day.day.uppercased())
+                .foregroundStyle(.white.opacity(0.4))
+        }
+        .font(wide(9, .bold))
+        .lineLimit(1)
+    }
+
+    /// "THAT'S THE DAY" on two lines, set closer than the face would have
+    /// them, and the letters closer too.
+    static func words(outlined: Bool) -> some View {
+        let that = Text("THAT'S").font(wide(40)).tracking(-2)
+        let theDay = Text("THE DAY").font(wide(40)).tracking(-2)
+        return VStack(alignment: .leading, spacing: -10) {
+            if outlined {
+                Outline(text: that)
+                Outline(text: theDay)
+            } else {
+                that
+                theDay
+            }
+        }
+        .padding(.top, 4)
+    }
+
+    /* The weekday, in outline, far larger than the panel and set to its
+       right-hand edge, so that the panel's foot cuts it off. It is laid
+       behind the rest and takes no room, so the panel is no taller for it,
+       and it is clipped to the panel's own edges: those are outside the 16
+       by 12 points that LockScreenPanel and DimPanel pad every stage with,
+       and anything let past them would be out from under the shutters and
+       curtains, and on show all day. */
+    static func numeral(_ day: ClassActivityAttributes, brightness: Double) -> some View {
+        Color.clear
+            .overlay(alignment: .trailing) {
+                if let weekday = weekday(of: day) {
+                    Outline(text: Text("\(weekday)").font(wide(205)), line: 1.4,
+                            colour: .white.opacity(brightness))
+                        .fixedSize()
+                        .offset(x: -2, y: 8)
+                }
+            }
+            .clipped()
+            .padding(.horizontal, -16)
+            .padding(.vertical, -12)
+    }
+
+    /* Letters in outline. SwiftUI has no stroke for text, so this is the
+       text twelve times over in the outline's colour, each copy moved a
+       little way out round a circle, and once more in black on top. */
+    struct Outline: View {
+        let text: Text
+        var line: CGFloat = 1.3
+        var colour: Color = .white
+
+        var body: some View {
+            ZStack {
+                ForEach(0..<12, id: \.self) { step in
+                    let angle = Double(step) / 12 * 2 * .pi
+                    text
+                        .foregroundStyle(colour)
+                        .offset(x: cos(angle) * line, y: sin(angle) * line)
+                }
+                text.foregroundStyle(.black)
+            }
+        }
+    }
+}
+
+// MARK: - Always On
+
+/* The Lock Screen with the screen dimmed (Always On): the minutes left, big,
+   and the class and its room, and nothing else. In a break or at lunch, the
+   class to come, "up next", with the gap's name small by the minutes.
+
+   The system saves a second drawing of the Lock Screen for the dimmed
+   screen, every stage of the day over again, and draws that one while the
+   screen is dim. It was the full panel, the same as the bright one, and it
+   was 693 KB of the fullest day's 1,850 KB; this one costs a little less
+   (see BlockPanel for the limit, and the README for what it came to). A
+   simulator of a phone with Always On shows this drawing once it is locked,
+   wallpaper undimmed, and the bright one again when it is woken. It changes
+   by curtains, not shutters, which are lighter: the shutters are for the
+   frame rate while the notifications are scrolled, and a dim screen isn't
+   scrolled. */
+struct DimPanel: View {
+    let day: ClassActivityAttributes
+
+    var body: some View {
+        TimeSwitch(stages: day.dimStages, alignment: .leading) { stage in
+            DimStage(day: day, stage: stage)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+        }
+        .foregroundStyle(.white)
+    }
+}
+
+extension ClassActivityAttributes {
+    /// How long before the first bell the dimmed panel counts down to it:
+    /// within an hour, so that the count is two digits and has no hours.
+    static let dimLead: TimeInterval = 58 * 60
+
+    /* The dimmed panel's stages: one for each class, as the island's
+       minutes have them, so that a double period is one stage counted to
+       its end, and one for each break; and the wait before the first bell,
+       counted down only for its last hour, with its time given before
+       that. One for each block, as the lit panel has, was some 100 KB more
+       on the fullest day, of a file that has to fit on newer iOS too. */
+    var dimStages: [(stage: Stage, from: Date?)] {
+        guard let first = blocks.first, let last = blocks.last else { return [(.before, nil)] }
+        let countFrom = first.start.addingTimeInterval(-Self.dimLead)
+        var out: [(Stage, Date?)] = made < countFrom ? [(.before, nil), (.soon, countFrom)] : [(.soon, nil)]
+        let firsts = classFirsts
+        for index in blocks.indices where firsts[index] == index { out.append((.block(index), blocks[index].start)) }
+        out.append((.after, last.end))
+        return out
+    }
+}
+
+/// One stage of the dimmed panel.
+struct DimStage: View {
+    let day: ClassActivityAttributes
+    let stage: Stage
+
+    var body: some View {
+        switch stage {
+        case .before:
+            if let first = day.blocks.first {
+                row {
+                    Text(Timetable.hhmm(first.start))
+                        .font(DimMinutes.big)
+                        .foregroundStyle(day.tint(first))
+                } right: {
+                    names(first, upNext: true)
+                }
+            }
+        case .soon:
+            if let first = day.blocks.first {
+                row {
+                    DimMinutes(from: max(day.made, first.start.addingTimeInterval(-ClassActivityAttributes.dimLead)),
+                               to: first.start, gap: nil)
+                        .foregroundStyle(day.tint(first))
+                } right: {
+                    names(first, upNext: true)
+                }
+            }
+        case .block(let index):
+            let block = day.blocks[index]
+            let next = block.isLesson ? nil : day.lesson(after: index)
+            row {
+                // a class to its end, the second period of a double included
+                DimMinutes(from: block.start, to: block.isLesson ? day.classEnd(from: index) : block.end,
+                           gap: block.isLesson ? nil : block.title.lowercased())
+                    .foregroundStyle(day.tint(block))
+            } right: {
+                if let next {
+                    names(next, upNext: true)
+                } else {
+                    names(block, upNext: false)
+                }
+            }
+        case .after:
+            // AfterPanel's, with the words in outline too, and no countdown
+            VStack(alignment: .leading, spacing: 0) {
+                AfterPanel.heading(day)
+                AfterPanel.words(outlined: true)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background { AfterPanel.numeral(day, brightness: 0.55) }
+        }
+    }
+
+    /// The minutes, a rule, and what they are of.
+    private func row<Left: View, Right: View>(@ViewBuilder _ left: () -> Left,
+                                              @ViewBuilder right: () -> Right) -> some View {
+        HStack(spacing: 14) {
+            left()
+                .frame(minWidth: 118, alignment: .leading)
+            Rectangle()
+                .fill(.white.opacity(0.25))
+                .frame(width: 1, height: 46)
+            VStack(alignment: .leading, spacing: 1) {
+                right()
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
+    @ViewBuilder private func names(_ block: ClassActivityAttributes.Block, upNext: Bool) -> some View {
+        if upNext {
+            Text("up next")
+                .font(.system(size: 13))
+                .foregroundStyle(.white.opacity(0.5))
+        }
+        Text(block.title)
+            .font(.system(size: 22, weight: .bold))
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+        if !block.place.isEmpty {
+            Text(block.place)
+                .font(.system(size: 15))
+                .foregroundStyle(.white.opacity(0.7))
+                .lineLimit(1)
+        }
+    }
+}
+
+/* The whole minutes left until `to`, big, and "min" beside them, with what
+   the gap is — "(break)", "(lunch)" — small above "min".
+
+   A dim screen shows a countdown's minutes and leaves out the seconds, as
+   "31:--", or, for some countdowns, with the unit written after the
+   minutes; and a text formatted as minutes alone says "31 minutes". Either
+   way the number comes first. So this is a countdown laid from its left-hand
+   edge, of which only the digits' room is shown: two digits, and, once nine
+   minutes are all that is left, one — a curtain lets in a black patch over
+   the second digit's room then, with "min" beside the first. Laid the other
+   way, from the right as the island's minutes are (MinutesLeft), what comes
+   after the number would have to be known to the point, and it is drawn
+   differently on a dim screen from a bright one.
+
+   It counts to a minute past the bell, as the island does: a countdown
+   gives the whole minutes left, where the app rounds up. A block that runs
+   to a ninety-ninth minute (none of the timetable's do) would have three
+   digits, and is given its end instead. */
+struct DimMinutes: View {
+    /// When it is first on show.
+    let from: Date
+    let to: Date
+    /// The gap's name, for a break or lunch.
+    let gap: String?
+
+    static let big = Font.system(size: 50, weight: .semibold).monospacedDigit()
+
+    var body: some View {
+        let target = to.addingTimeInterval(60)
+        // the moment it goes from "10" to "9"
+        let single = to.addingTimeInterval(-9 * 60)
+        if target.timeIntervalSince(from) >= 99 * 60 {
+            Text(Timetable.hhmm(to))
+                .font(Self.big)
+        } else {
+            ZStack(alignment: .topLeading) {
+                labels(after: 2)
+                count(to: target, from: from)
+                if single > from {
+                    oneDigit
+                        .mask { Curtain(opensAt: single) }
+                } else {
+                    oneDigit
+                }
+            }
+        }
+    }
+
+    /* Laid over the rest once the count is down to one digit: black over
+       the second digit's room and over "min" where it stood after two, and
+       "min" again after the first. The panel is black, so the black is the
+       panel. It is one curtain; showing the two digits' "min" and hiding
+       the second digit each by a curtain of its own was three, which on
+       the fullest day came to 230 KB. */
+    private var oneDigit: some View {
+        labels(after: 2)
+            .hidden()
+            .overlay(alignment: .topLeading) {
+                HStack(spacing: 0) {
+                    room("0")
+                    Color.black
+                }
+            }
+            .overlay(alignment: .topLeading) {
+                labels(after: 1)
+            }
+    }
+
+    /// The room for `digits` digits, unseen, and "min" after it.
+    private func labels(after digits: Int) -> some View {
+        HStack(alignment: .lastTextBaseline, spacing: 4) {
+            room(String(repeating: "0", count: digits))
+            VStack(alignment: .leading, spacing: 0) {
+                if let gap {
+                    Text("(\(gap))")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.white.opacity(0.5))
+                }
+                Text("min")
+                    .font(.system(size: 17, weight: .semibold))
+            }
+        }
+    }
+
+    /// The countdown, cut down to its first two digits.
+    private func count(to target: Date, from: Date) -> some View {
+        room("00")
+            .overlay(alignment: .leading) {
+                /* Laid in a box of its own, wider than it ever is: a countdown
+                   left to size itself (fixedSize) was drawn nowhere at all. */
+                room("00:00:00")
+                    .overlay(alignment: .leading) {
+                        Group {
+                            if target.timeIntervalSince(from) >= 59 * 60 {
+                                // an hour or more: a countdown to a date would show the hours
+                                Text(timerInterval: from...target, countsDown: true, showsHours: false)
+                            } else {
+                                // to a date and not over a range: see BlockPanel
+                                Text(target, style: .timer)
+                            }
+                        }
+                        .font(Self.big)
+                        .multilineTextAlignment(.leading)
+                        .lineLimit(1)
+                    }
+            }
+            .clipped()
+    }
+
+    /// Room for `digits` in the big face, unseen, and never squeezed.
+    private func room(_ digits: String) -> some View {
+        Text(digits)
+            .font(Self.big)
+            .hidden()
+            .fixedSize()
     }
 }
 
@@ -793,27 +1256,86 @@ struct MinutesLeft: View {
     }
 }
 
-/// The island pulled open: the day and its hours.
-struct DaySummary: View {
+/* The island pulled open, set out as the dimmed Lock Screen is: big on the
+   left, when the class that is on ends; then the class and its room. In a
+   break it is when the break ends, with the gap's name small by it, and the
+   class to come under "up next"; before school, the first bell. It gives
+   the end, not the minutes left: a countdown for each stage here as well
+   was more than the saved drawing has room for, and the island's closed
+   ends already count the minutes. Nothing here moves but the curtains
+   (see TimeSwitch), one stage for each class, as the island's minutes. */
+struct IslandOpen: View {
     let day: ClassActivityAttributes
 
     var body: some View {
-        if let first = day.blocks.first, let last = day.blocks.last {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(day.day)
-                        .font(.system(size: 17, weight: .semibold))
-                    Spacer()
-                    Text("\(Timetable.hhmm(first.start)) – \(Timetable.hhmm(last.end))")
-                        .font(.system(size: 13))
-                        .foregroundStyle(.white.opacity(0.6))
-                }
-                Text("\(day.blocks.filter(\.isLesson).count) classes · the Lock Screen has the one that's on")
-                    .font(.system(size: 12))
-                    .foregroundStyle(.white.opacity(0.6))
-                    .lineLimit(1)
+        TimeSwitch(stages: day.minuteStages, alignment: .leading) { stage in
+            stageView(stage)
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 4)
+    }
+
+    @ViewBuilder private func stageView(_ stage: Stage) -> some View {
+        switch stage {
+        case .before, .soon:
+            if let first = day.blocks.first {
+                row(time: first.start, small: "first bell", tint: day.tint(first), block: first, upNext: true)
             }
-            .padding(.horizontal, 4)
+        case .block(let index):
+            let block = day.blocks[index]
+            if block.isLesson {
+                row(time: day.classEnd(from: index), small: "until", tint: day.tint(block), block: block, upNext: false)
+            } else if let next = day.lesson(after: index) {
+                row(time: block.end, small: "(\(block.title.lowercased()))", tint: day.tint(block), block: next, upNext: true)
+            } else {
+                row(time: block.end, small: "until", tint: day.tint(block), block: block, upNext: false)
+            }
+        case .after:
+            HStack(spacing: 10) {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.system(size: 22))
+                    .foregroundStyle(.green)
+                Text("That's the day")
+                    .font(.system(size: 17, weight: .bold))
+                Spacer(minLength: 0)
+            }
+        }
+    }
+
+    /// A time, big, with a word small above it; a rule; and the class.
+    private func row(time: Date, small: String, tint: Color, block: ClassActivityAttributes.Block,
+                     upNext: Bool) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(small)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.white.opacity(0.5))
+                Text(Timetable.hhmm(time))
+                    .font(.system(size: 30, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(tint)
+            }
+            .frame(minWidth: 92, alignment: .leading)
+            Rectangle()
+                .fill(.white.opacity(0.25))
+                .frame(width: 1, height: 36)
+            VStack(alignment: .leading, spacing: 0) {
+                if upNext {
+                    Text("up next")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.white.opacity(0.5))
+                }
+                Text(block.title)
+                    .font(.system(size: 17, weight: .bold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                if !block.place.isEmpty {
+                    Text(block.place)
+                        .font(.system(size: 13))
+                        .foregroundStyle(.white.opacity(0.7))
+                        .lineLimit(1)
+                }
+            }
+            Spacer(minLength: 0)
         }
     }
 }

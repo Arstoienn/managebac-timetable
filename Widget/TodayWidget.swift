@@ -41,7 +41,7 @@ struct DayView: View {
                     .font(.system(size: 17, weight: .semibold))
                     .widgetAccentable()
                 if let first = snapshot.day.first {
-                    Text("\(Timetable.dayNames[first.cycleDay % 5]) · Week \(first.cycleDay / 5 + 1)")
+                    Text("\(Timetable.dayNames[first.cycleDay % 5]) · \(Timetable.weekName(first.cycleDay / 5))")
                         .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                 }

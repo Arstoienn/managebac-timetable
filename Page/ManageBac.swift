@@ -6,9 +6,10 @@ import WebKit
 /* Homework, from the school's ManageBac.
 
    Signing in is done on ManageBac's own page, in a web view inside the app
-   (ManageBacSignIn): the password goes to ManageBac and nowhere else, and
-   what the app keeps is the session ManageBac hands back, in the web view's
-   own cookie store. With that it reads what the website reads:
+   (ManageBacSignIn). What the app keeps is the session ManageBac hands back,
+   in the web view's own cookie store; on the phone, also the login that got
+   in, in the keychain behind Face ID (SavedLogin), and nowhere else. With the
+   session it reads what the website reads:
 
    - /student/events.json, the feed ManageBac's calendar draws from: every
      task with its title, its due time, what kind it is, and a link that
@@ -139,7 +140,8 @@ final class Homework {
         await refresh(force: true)
     }
 
-    /// Forget the session and everything read with it.
+    /// Forget the session and everything read with it. A login kept behind
+    /// Face ID stays, to sign in with again (`SavedLogin`).
     func signOut() async {
         let store = WKWebsiteDataStore.default().httpCookieStore
         for cookie in await store.allCookies() where cookie.domain.hasSuffix("managebac.com") {

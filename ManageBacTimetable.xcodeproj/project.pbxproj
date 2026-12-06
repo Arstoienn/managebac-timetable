@@ -684,7 +684,10 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Timetable;
+				INFOPLIST_KEY_NSAppleMusicUsageDescription = "The iPad's idle screen shows what the Music app is playing, with its play and skip buttons.";
+				INFOPLIST_KEY_NSFaceIDUsageDescription = "Face ID opens the ManageBac login Timetable keeps on this device, to sign you in.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Your location is used to show the weather where you are.";
+				INFOPLIST_KEY_NSRemindersFullAccessUsageDescription = "The iPad's idle screen shows your reminders as your agenda, and ticks them off when you tap them.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -717,7 +720,10 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Timetable;
+				INFOPLIST_KEY_NSAppleMusicUsageDescription = "The iPad's idle screen shows what the Music app is playing, with its play and skip buttons.";
+				INFOPLIST_KEY_NSFaceIDUsageDescription = "Face ID opens the ManageBac login Timetable keeps on this device, to sign you in.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Your location is used to show the weather where you are.";
+				INFOPLIST_KEY_NSRemindersFullAccessUsageDescription = "The iPad's idle screen shows your reminders as your agenda, and ticks them off when you tap them.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;

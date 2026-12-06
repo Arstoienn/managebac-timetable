@@ -8,11 +8,20 @@ struct TimetableApp: App {
     init() {
         #if DEBUG
         ClassActivityManager.isTesting = ProcessInfo.processInfo.environment["LIVE_TEST"] != nil
+        // SETUP_PROFILE: a profile's JSON in base64, to set a new device up from another's
+        // without tapping through setup (`devicectl device process launch --environment-variables`)
+        if let text = ProcessInfo.processInfo.environment["SETUP_PROFILE"], let data = Data(base64Encoded: text),
+           let profile = try? JSONDecoder().decode(Profile.self, from: data) {
+            profile.save()
+            Timetable.profile = profile
+        }
         #endif
         ReminderPresenter.shared.install()
         // the watch saying it has the reminders, or that it no longer has
         DeviceLink.shared.received = { Self.remind() }
         DeviceLink.shared.start()
+        // the iPad's idle screen, up while it is charging
+        IdleMode.shared.start()
     }
 
     /// Hand the watch the profile, and lay the class reminders down again —
@@ -63,6 +72,7 @@ struct TimetableApp: App {
             if phase == .active {
                 WidgetCenter.shared.reloadAllTimelines()
                 Self.remind()
+                IdleMode.shared.becameActive()
             }
         }
     }
