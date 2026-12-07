@@ -16,6 +16,8 @@ struct SettingsPanel: View {
     @AppStorage("boxOrder") private var savedOrder = ""
     @AppStorage("classReminders") private var reminders = true
     @AppStorage(ClassReminders.leadsKey) private var leads = ClassReminders.standard
+    @AppStorage(PageLook.key) private var look = PageLook.pixel
+    @Environment(\.pageStyle) private var style
 
     var body: some View {
         // its own clock, for the Lock Screen switch's status
@@ -26,13 +28,27 @@ struct SettingsPanel: View {
                         Button(action: close) {
                             Image(systemName: "chevron.left")
                                 .font(.body.weight(.semibold))
+                                .foregroundStyle(style.isGlass ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
                                 .frame(width: 44, height: 44)
-                                .background(Color(.secondarySystemGroupedBackground), in: .circle)
+                                .background(style.isGlass ? Color.clear : Color(.secondarySystemGroupedBackground), in: .circle)
                         }
                         .buttonStyle(.plain)
+                        .modifier(GlassPillIf(style.isGlass))
                         .accessibilityLabel("Back to the timetable")
                         Text("Settings")
-                            .font(.largeTitle.weight(.bold))
+                            .display(.largeTitle.weight(.bold))
+                    }
+
+                    // Glassmorphism keeps the main screen to the day, so whose timetable it is lives here, first
+                    if style.isGlass {
+                        you(hint: "Your form, your classes and your clubs.")
+                    }
+
+                    SettingsSection("Look", symbol: "paintpalette") {
+                        LookChoice()
+                        Text(look == .pixel
+                             ? "The weather outside as pixel art, behind Liquid Glass boxes."
+                             : "Spotify Wrapped \u{2019}26 in glass: near-black, the words in white, the day picked and the boxes\u{2019} titles in one key colour, and the colour glowing through frosted boxes from the top and bottom of the screen. The widgets and the Lock Screen follow it; the Apple Watch and the iPad's idle room stay pixel art.")
                     }
 
                     SettingsSection("Lock Screen", symbol: "lock.iphone") {
@@ -64,23 +80,13 @@ struct SettingsPanel: View {
 
                     SettingsSection("ManageBac", symbol: "checklist") {
                         ManageBacSettings()
-                        Text("Tap a class in the day's list to see its homework. Timetable reads what's set from your ManageBac, signed in as you.")
+                        Text(style.isGlass ? "Hold a class in the day's list, or tap its homework count, to see its homework; tap the class for where it is in school. Timetable reads what's set from your ManageBac, signed in as you."
+                             : "Tap a class in the day's list to see its homework. Timetable reads what's set from your ManageBac, signed in as you.")
                     }
 
-                    SettingsSection("You", symbol: "person.crop.circle") {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(profile.name.isEmpty ? "Your timetable" : profile.name)
-                                    .font(.body.weight(.semibold))
-                                    .foregroundStyle(.primary)
-                                Text("\(profile.form) · \(profile.subjects.count) classes")
-                            }
-                            Spacer()
-                            Button("Change", action: edit)
-                                .font(.body.weight(.semibold))
-                                .foregroundStyle(.tint)
-                        }
-                        Text("Your form, your classes and your clubs. Tapping your name under the clock opens this too.")
+                    // the pixel look keeps it here; Glassmorphism has it first (see the top)
+                    if !style.isGlass {
+                        you(hint: "Your form, your classes and your clubs. Tapping your name under the clock opens this too.")
                     }
 
                     SettingsSection("The page", symbol: "rectangle.3.group") {
@@ -121,8 +127,44 @@ struct SettingsPanel: View {
                 .padding(.top, 8)
                 .padding(.bottom, 40)
             }
-            .background(Color(.systemGroupedBackground).ignoresSafeArea())
+            .keyInk()
+            .background {
+                if style.isGlass {
+                    WrappedField(key: style.key, kind: .question).ignoresSafeArea()
+                } else {
+                    Color(.systemGroupedBackground).ignoresSafeArea()
+                }
+            }
         }
+    }
+
+    /// Whose timetable it is, and the way back into setup to change it.
+    private func you(hint: String) -> some View {
+        SettingsSection("You", symbol: "person.crop.circle") {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(profile.name.isEmpty ? "Your timetable" : profile.name)
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(.primary)
+                    Text("\(profile.form) · \(profile.subjects.count) classes")
+                }
+                Spacer()
+                Button("Change", action: edit)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.tint)
+            }
+            Text(hint)
+        }
+    }
+}
+
+/// Glassmorphism's frosted pill, only under it.
+private struct GlassPillIf: ViewModifier {
+    let on: Bool
+    init(_ on: Bool) { self.on = on }
+
+    func body(content: Content) -> some View {
+        if on { content.glassPill() } else { content }
     }
 }
 
@@ -131,6 +173,7 @@ struct SettingsSection<Content: View>: View {
     let title: String
     let symbol: String
     @ViewBuilder var content: Content
+    @Environment(\.pageStyle) private var style
 
     init(_ title: String, symbol: String, @ViewBuilder content: () -> Content) {
         self.title = title
@@ -140,21 +183,38 @@ struct SettingsSection<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label(title, systemImage: symbol)
-                .font(.footnote.weight(.semibold))
-                .textCase(.uppercase)
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 6)
-            VStack(alignment: .leading, spacing: 12) {
-                content
+            if style.isGlass {
+                Text(title)
+                    .boxTitle(.secondary)
+                    .padding(.horizontal, 6)
+            } else {
+                Label(title, systemImage: symbol)
+                    .font(.footnote.weight(.semibold))
+                    .textCase(.uppercase)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 6)
             }
-            // the explanations are the small grey print; titles, switches
-            // and buttons say so themselves
-            .font(.footnote)
-            .foregroundStyle(.secondary)
-            .padding(18)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 22))
+            if style.isGlass {
+                VStack(alignment: .leading, spacing: 12) {
+                    content
+                }
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .padding(18)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .box()
+            } else {
+                VStack(alignment: .leading, spacing: 12) {
+                    content
+                }
+                // the explanations are the small grey print; titles, switches
+                // and buttons say so themselves
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .padding(18)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 22))
+            }
         }
     }
 }

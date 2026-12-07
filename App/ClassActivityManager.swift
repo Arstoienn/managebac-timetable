@@ -177,7 +177,7 @@ enum ClassActivityManager {
     @discardableResult
     static func start(_ day: ClassActivityAttributes) throws -> Activity<ClassActivityAttributes> {
         try Activity.request(attributes: day,
-                             content: ActivityContent(state: .init(), staleDate: nil),
+                             content: ActivityContent(state: .current, staleDate: nil),
                              pushType: nil)
     }
 
@@ -189,13 +189,21 @@ enum ClassActivityManager {
         let first = day.blocks.first
         let body = first.map { "First: \($0.title) at \(Timetable.hhmm($0.start))" } ?? day.day
         return try Activity.request(attributes: day,
-                                    content: ActivityContent(state: .init(), staleDate: nil),
+                                    content: ActivityContent(state: .current, staleDate: nil),
                                     pushType: nil,
                                     style: .standard,
                                     alertConfiguration: AlertConfiguration(title: "Today's classes",
                                                                            body: LocalizedStringResource(stringLiteral: body),
                                                                            sound: .named("silence.caf")),
                                     start: date)
+    }
+
+    /// Redraws the day that is up, and the ones booked, in the look picked in the app.
+    static func restyle() async {
+        let state = ClassActivityAttributes.ContentState.current
+        for activity in live where activity.content.state != state {
+            await activity.update(ActivityContent(state: state, staleDate: nil))
+        }
     }
 
     static func endAll() async {

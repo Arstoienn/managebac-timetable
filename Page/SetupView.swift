@@ -16,16 +16,24 @@ struct SetupView: View {
     @State private var clubs: [ClubEntry] = []
     @State private var step = 0
     @FocusState private var typingName: Bool
+    /// The first time, the look is asked for after the name (`PageLook.swift`).
+    private let asksLook: Bool
+    @AppStorage(PageLook.key) private var look = PageLook.pixel
+    @AppStorage(WrappedKey.key) private var lookKey = WrappedKey.lilac
+    @AppStorage(PageLook.askedKey) private var lookAsked = false
 
     init(existing: Profile?, done: @escaping (Profile) -> Void, cancel: (() -> Void)? = nil) {
         self.done = done
         self.cancel = cancel
+        asksLook = existing == nil
         _draft = State(initialValue: existing ?? Profile())
     }
 
     private enum Step: Hashable {
-        case name, form, set(Int), revision, clubs
+        case name, look, form, set(Int), revision, clubs
     }
+
+    private var style: PageStyle { PageStyle(look: look, key: lookKey) }
 
     /// One club slot on the timetable, as it is typed in: one club for both
     /// weeks, or a different one in Week 2.
@@ -59,7 +67,7 @@ struct SetupView: View {
 
     /// The pages still to come depend on the form, and on what is picked from it.
     private var steps: [Step] {
-        var steps: [Step] = [.name, .form]
+        var steps: [Step] = asksLook ? [.name, .look, .form] : [.name, .form]
         guard !draft.form.isEmpty else { return steps }
         steps += catalog.sets.indices.map { .set($0) }
         if !draft.revision.isEmpty { steps.append(.revision) }
@@ -97,16 +105,14 @@ struct SetupView: View {
         .frame(maxWidth: 620)
         .padding(.horizontal, 20)
         .frame(maxWidth: .infinity)
+        .keyInk()
         .background {
-            GeometryReader { proxy in
-                // a clear night: nothing drifts behind the questions, white reads over all
-                // of it, and the moon sits low on the right, clear of the words
-                PixelSky(scene: SkyScene(sky: .clear, phase: .night, wind: 0),
-                         window: CGRect(x: 0, y: proxy.size.height - 232, width: proxy.size.width, height: 96))
-            }
-            // so the moon stays put when the keyboard comes up
-            .ignoresSafeArea(.keyboard)
+            // a clear night as pixel art, or under Glassmorphism, Wrapped's art (`LookBackdrop`)
+            LookBackdrop(style: style)
+                // so the moon stays put when the keyboard comes up
+                .ignoresSafeArea(.keyboard)
         }
+        .environment(\.pageStyle, style)
         .preferredColorScheme(.dark)
         .onAppear {
             clubs = entries(for: draft)
@@ -194,6 +200,10 @@ struct SetupView: View {
                     .padding(18)
                     .glassEffect(.regular, in: .rect(cornerRadius: 22))
             }
+        case .look:
+            question("Which look is yours?", "You can change it any time in Settings.") {
+                LookChoice()
+            }
         case .form:
             question("Which form are you in?", "Each form has its own timetable.") {
                 ForEach(TimetableData.forms, id: \.name) { form in
@@ -257,7 +267,7 @@ struct SetupView: View {
     private func question(_ title: String, _ detail: String, @ViewBuilder answers: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(title)
-                .font(.largeTitle.weight(.bold))
+                .display(.largeTitle.weight(.bold))
                 .fixedSize(horizontal: false, vertical: true)
             Text(detail)
                 .font(.subheadline)
@@ -433,6 +443,7 @@ struct SetupView: View {
                 ? [club(entry.first, entry.subject, 0), club(entry.second, entry.subject, 1)]
                 : [club(entry.first, entry.subject, nil)]
         }.compactMap { $0 }
+        if asksLook { lookAsked = true }
         done(profile)
     }
 }

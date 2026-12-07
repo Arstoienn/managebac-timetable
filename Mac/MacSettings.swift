@@ -17,6 +17,8 @@ struct MacSettings: View {
     @AppStorage(MacBackdrop.key) private var backdrop = MacBackdrop.sky
     @AppStorage(MacBackdrop.clearKey) private var clear = MacBackdrop.clearDefault
     @AppStorage(MacBackdrop.blurKey) private var blur = MacBackdrop.blurDefault
+    @AppStorage(PageLook.key) private var look = PageLook.pixel
+    @AppStorage(WrappedKey.key) private var lookKey = WrappedKey.lilac
     /// This window, to step out of the way while a glass slider is dragged,
     /// and the slider's lone copy that stays meanwhile.
     @State private var window: NSWindow?
@@ -32,7 +34,9 @@ struct MacSettings: View {
         Form {
             Section("Appearance") {
                 BackdropChooser(selection: $backdrop)
-                if backdrop == .glass {
+                if look == .glassmorphism {
+                    KeyPicker(selection: $lookKey)
+                } else if backdrop == .glass {
                     // the window follows each as it is dragged, and Settings goes out of the way meanwhile
                     Slider(value: $clear, in: 0...1) {
                         Text("Transparency")
@@ -52,7 +56,9 @@ struct MacSettings: View {
                     } onEditingChanged: { stepAside($0, .blur) }
                     .focusEffectDisabled()
                 }
-                Text(backdrop == .sky
+                Text(look == .glassmorphism
+                     ? "Spotify Wrapped \u{2019}26 in glass: near-black, every word in one key colour, and the colour glowing through frosted boxes from the top and bottom of the window. The same look as on the iPhone."
+                     : backdrop == .sky
                      ? "The weather outside as pixel art, the sun or the moon, the clouds and the rain, as on the iPhone."
                      : "The window becomes a pane of glass that the desktop and the windows behind it shine through. Transparency is how much of them comes through, and Blur how soft they are. With Reduce Transparency on in Accessibility, the glass stays solid.")
                     .settingsNote()
@@ -78,7 +84,8 @@ struct MacSettings: View {
 
             Section("ManageBac") {
                 ManageBacSettings()
-                Text("Click a class in the day's list to see its homework. Timetable reads what's set from your ManageBac, signed in as you.")
+                Text(look == .glassmorphism ? "Right-click a class in the day's list, or click its homework count, to see its homework; click the class for where it is in school. Timetable reads what's set from your ManageBac, signed in as you."
+                     : "Click a class in the day's list to see its homework. Timetable reads what's set from your ManageBac, signed in as you.")
                     .settingsNote()
             }
 

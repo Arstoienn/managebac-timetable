@@ -13,6 +13,7 @@ struct LockScreenSettings: View {
     /// Set for a moment after the button is tapped, so that it says it was.
     @State private var justShown = false
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.pageStyle) private var style
 
     private var startTime: Binding<Date> {
         Binding {
@@ -52,10 +53,13 @@ struct LockScreenSettings: View {
                       systemImage: justShown ? "checkmark" : "lock.rectangle.on.rectangle")
                     .contentTransition(.symbolEffect(.replace))
                     .font(.body.weight(.semibold))
+                    // under Glassmorphism, Wrapped's white pill with the words in the ground's colour
+                    .foregroundStyle(style.isGlass ? AnyShapeStyle(Wrapped.onKey) : AnyShapeStyle(.white))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 4)
             }
             .buttonStyle(.borderedProminent)
+            .tint(style.isGlass ? .white : nil)
         }
         if enabled {
             Divider()

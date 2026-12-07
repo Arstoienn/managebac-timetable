@@ -1,4 +1,5 @@
 import SwiftUI
+import WidgetKit
 
 /* The page, in a window: the date and the time, whose timetable it is with
    the weather beside it, and under them the boxes — the class that is on,
@@ -24,6 +25,10 @@ struct MacPage: View {
     @AppStorage(MacBackdrop.key) private var backdropChoice = MacBackdrop.sky
     @AppStorage(MacBackdrop.clearKey) private var clear = MacBackdrop.clearDefault
     @AppStorage(MacBackdrop.blurKey) private var blur = MacBackdrop.blurDefault
+    /// The page's look (`PageLook.swift`): Glassmorphism, or the backdrop above with the pixel look's boxes.
+    @AppStorage(PageLook.key) private var look = PageLook.pixel
+    @AppStorage(WrappedKey.key) private var lookKey = WrappedKey.lilac
+    @AppStorage(PageLook.askedKey) private var lookAsked = false
     /// Which box is where, as moved by hand.
     @AppStorage(MacLayout.key) private var boxes = MacLayout.standard
     /// A cycle day (0-9) picked by hand; nil follows the clock.
@@ -88,9 +93,27 @@ struct MacPage: View {
         .sheet(isPresented: $homework.signingIn) {
             ManageBacSignIn()
         }
+        // those who set up before there was a choice of look are asked once
+        .sheet(isPresented: askingLook) {
+            LookQuestion { lookAsked = true }
+                .frame(width: 520, height: 600)
+        }
+        .environment(\.pageStyle, style)
     }
 
-    private var glass: Bool { backdropChoice == .glass }
+    private var style: PageStyle { PageStyle(look: look, key: lookKey) }
+    /// Glassmorphism, Wrapped's art behind the window's page.
+    private var wrapped: Bool { look == .glassmorphism }
+    /// The window as a pane of glass, which is the pixel look's.
+    private var glass: Bool { !wrapped && backdropChoice == .glass }
+
+    private var askingLook: Binding<Bool> {
+        Binding {
+            model.profile != nil && !lookAsked && !model.editing
+        } set: { showing in
+            if !showing { lookAsked = true }
+        }
+    }
 
     private func page(for profile: Profile) -> some View {
         TimelineView(.everyMinute) { context in
@@ -131,13 +154,15 @@ struct MacPage: View {
                         BoxBoard(layout: $boxes, twoColumns: twoColumns, leftWidth: leftColumn,
                                  spacing: Self.spacing) { box, lifted in
                             switch box {
-                            case .now: nowCard.tucksUnder(edge, radius: 28, unless: lifted)
-                            case .holiday: holidayCard.tucksUnder(edge, radius: 28, unless: lifted)
-                            case .homework: homeworkCard.tucksUnder(edge, radius: 28, unless: lifted)
-                            case .days: picker.tucksUnder(edge, radius: 24, unless: lifted)
-                            case .timetable: dayCard.tucksUnder(edge, radius: 28, unless: lifted)
+                            case .now: nowCard.tucksUnder(edge, radius: style.boxRadius(28), unless: lifted)
+                            case .holiday: holidayCard.tucksUnder(edge, radius: style.boxRadius(28), unless: lifted)
+                            case .homework: homeworkCard.tucksUnder(edge, radius: style.boxRadius(28), unless: lifted)
+                            case .days: picker.tucksUnder(edge, radius: style.boxRadius(24), unless: lifted)
+                            case .timetable: dayCard.tucksUnder(edge, radius: style.boxRadius(28), unless: lifted)
                             }
                         }
+                        // the key is left to the clock and the day picked; the boxes are in white
+                        .whiteInk()
                         .padding(.horizontal, Self.margin)
                         .padding(.top, Self.spacing)
                         .padding(.bottom, 28)
@@ -163,8 +188,9 @@ struct MacPage: View {
                     .ignoresSafeArea()
             }
             // every sky is dark at the top, so over one the page is always in its dark colours;
-            // glass takes the Mac's own, Light or Dark
+            // glass takes the Mac's own, Light or Dark; Glassmorphism is on Wrapped's near-black
             .preferredColorScheme(glass ? nil : .dark)
+            .keyInk()
         }
         .task {
             // look again every couple of minutes; each refresh decides whether it is time to fetch
@@ -178,6 +204,12 @@ struct MacPage: View {
             if phase == .active {
                 Task { await weather.refresh() }
                 Task { await homework.refresh() }
+            }
+        }
+        // the widgets on the desktop are drawn in the look too
+        .onChange(of: style, initial: true) {
+            if SharedLook.save(style.isGlass ? style.key : nil) {
+                WidgetCenter.shared.reloadAllTimelines()
             }
         }
     }
@@ -227,9 +259,9 @@ struct MacPage: View {
             .allowsHitTesting(false)
         }
         // a halo of light round the words (光暈), over the sky and the glass alike: close and bright, then
-        // wide and faint
-        .shadow(color: .white.opacity(0.55), radius: 3)
-        .shadow(color: .white.opacity(0.3), radius: 12)
+        // wide and faint. Glassmorphism's words are in its key, on the dark, and have none
+        .shadow(color: .white.opacity(wrapped ? 0 : 0.55), radius: 3)
+        .shadow(color: .white.opacity(wrapped ? 0 : 0.3), radius: 12)
         // whose timetable it is, between the day and the weather. Up in the title bar it was hard
         // against the window's top edge
         .overlay(alignment: .top) {
@@ -243,7 +275,9 @@ struct MacPage: View {
     /// whole window, and the sky's frames stop.
     @ViewBuilder
     private func backdrop(_ scene: SkyScene) -> some View {
-        if glass {
+        if wrapped {
+            WrappedField(key: lookKey)
+        } else if glass {
             Color.clear
         } else {
             PixelSky(scene: scene, window: skyWindow)
@@ -257,15 +291,16 @@ private struct DayHero: View {
     /// Over the sky every line is white: in grey, the small ones were lost
     /// against a pale cloud. Under the glass, the page's own colours.
     let onSky: Bool
+    @Environment(\.pageStyle) private var style
 
     var body: some View {
-        let ink = onSky ? AnyShapeStyle(.white) : AnyShapeStyle(.primary)
-        let small = onSky ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary)
+        let ink = style.isGlass ? AnyShapeStyle(style.keyColor) : onSky ? AnyShapeStyle(.white) : AnyShapeStyle(.primary)
+        let small = style.isGlass ? AnyShapeStyle(style.keyColor.opacity(0.75)) : onSky ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary)
         // from midnight, so each tick lands on the second
         TimelineView(.periodic(from: Timetable.calendar.startOfDay(for: .now), by: 1)) { context in
             VStack(alignment: .leading, spacing: 2) {
                 Text(context.date.formatted(.dateTime.month(.wide).day()))
-                    .font(.system(size: 46, weight: .bold))
+                    .display(.system(size: 46, weight: .bold))
                     .foregroundStyle(ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
@@ -286,15 +321,16 @@ private struct WeatherHero: View {
     let isDay: Bool
     /// As for the day: white over the sky.
     let onSky: Bool
+    @Environment(\.pageStyle) private var style
 
     var body: some View {
-        let ink = onSky ? AnyShapeStyle(.white) : AnyShapeStyle(.primary)
-        let small = onSky ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary)
+        let ink = style.isGlass ? AnyShapeStyle(style.keyColor) : onSky ? AnyShapeStyle(.white) : AnyShapeStyle(.primary)
+        let small = style.isGlass ? AnyShapeStyle(style.keyColor.opacity(0.75)) : onSky ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary)
         let range = [weather.high.map { "H " + Weather.degrees($0) }, weather.low.map { "L " + Weather.degrees($0) }]
             .compactMap { $0 }.joined(separator: "  ")
         VStack(alignment: .trailing, spacing: 2) {
             Text(Weather.degrees(weather.temperature))
-                .font(.system(size: 46, weight: .bold))
+                .display(.system(size: 46, weight: .bold))
                 .foregroundStyle(ink)
                 .monospacedDigit()
             // "☁ Drizzle · H 25°C  L 22°C · Beitou District"
@@ -313,10 +349,11 @@ private struct WeatherHero: View {
 /// been scrolled up into it: "October 22  Thursday · 16:20:05".
 private struct DayLine: View {
     let onSky: Bool
+    @Environment(\.pageStyle) private var style
 
     var body: some View {
-        let ink = onSky ? AnyShapeStyle(.white) : AnyShapeStyle(.primary)
-        let small = onSky ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary)
+        let ink = style.isGlass ? AnyShapeStyle(style.keyColor) : onSky ? AnyShapeStyle(.white) : AnyShapeStyle(.primary)
+        let small = style.isGlass ? AnyShapeStyle(style.keyColor.opacity(0.75)) : onSky ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary)
         TimelineView(.periodic(from: Timetable.calendar.startOfDay(for: .now), by: 1)) { context in
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(context.date.formatted(.dateTime.month(.wide).day()))
@@ -337,6 +374,7 @@ private struct WeatherLine: View {
     let weather: Weather
     let isDay: Bool
     let onSky: Bool
+    @Environment(\.pageStyle) private var style
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -348,7 +386,7 @@ private struct WeatherLine: View {
             Text("\(Image(systemName: weather.sky.symbol(isDay: isDay))) \(weather.sky.label(isDay: isDay))")
                 .font(.callout.weight(.medium))
         }
-        .foregroundStyle(onSky ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+        .foregroundStyle(style.isGlass ? AnyShapeStyle(style.keyColor) : onSky ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
         .lineLimit(1)
     }
 }

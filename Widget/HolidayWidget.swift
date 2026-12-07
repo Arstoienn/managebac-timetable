@@ -12,6 +12,7 @@ struct HolidayWidget: Widget {
             HolidayView(entry: entry)
                 .widgetTextSize()
                 .containerBackground(for: .widget) { Backdrop(tint: .red) }
+                .wrappedLook()
         }
         .configurationDisplayName("Holiday Countdown")
         .description("Days to Taiwan's next national holiday — and the hours, minutes and seconds once it's under a day away.")
@@ -86,16 +87,17 @@ struct HolidayView: View {
 /// Today: the weekday, the date, and the time to the second.
 struct TodayBlock: View {
     let now: Date
+    @Environment(\.wrappedKey) private var key
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(now.formatted(.dateTime.weekday(.wide)))
                 .font(.caption2.weight(.bold))
                 .textCase(.uppercase)
-                .foregroundStyle(.red)
+                .foregroundStyle(Color.red.keyed(key))
                 .widgetAccentable()
             Text(now.formatted(.dateTime.day()))
-                .font(.system(size: 44, weight: .bold, design: .rounded))
+                .widgetName(.system(size: 44, weight: .bold, design: .rounded), .system(size: 44), key: key)
             Text(now.formatted(.dateTime.month(.wide).year()))
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -121,6 +123,12 @@ struct TodayBlock: View {
 struct HolidayBlock: View {
     let holiday: Holiday?
     let now: Date
+    @Environment(\.wrappedKey) private var key
+
+    /// The count: rounded in Pixel, wide and heavy under Glassmorphism.
+    private func figures(_ text: Text, _ size: CGFloat) -> some View {
+        text.widgetName(.system(size: size, weight: .bold, design: .rounded), .system(size: size), key: key)
+    }
 
     var body: some View {
         if let holiday {
@@ -129,10 +137,10 @@ struct HolidayBlock: View {
                 Text(countdown == .today ? "Holiday today" : "Next holiday")
                     .font(.caption2.weight(.bold))
                     .textCase(.uppercase)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Color.red.keyed(key))
                     .widgetAccentable()
                 Text(holiday.name)
-                    .font(.headline)
+                    .widgetName(.headline, .headline, key: key)
                     .lineLimit(2)
                     .minimumScaleFactor(0.75)
                 Text("\(holiday.localName) · \(Holidays.short(holiday.start))")
@@ -147,7 +155,7 @@ struct HolidayBlock: View {
                 }
                 Spacer(minLength: 4)
                 count(countdown)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Color.red.keyed(key))
                     .widgetAccentable()
             }
         } else {
@@ -165,20 +173,17 @@ struct HolidayBlock: View {
     private func count(_ countdown: Countdown) -> some View {
         switch countdown {
         case .today:
-            Text("Today")
-                .font(.system(size: 30, weight: .bold, design: .rounded))
+            figures(Text("Today"), 30)
         case .timer(let start):
             VStack(alignment: .leading, spacing: -2) {
-                Text(timerInterval: now...start, countsDown: true)
-                    .font(.system(size: 26, weight: .bold, design: .rounded).monospacedDigit())
+                figures(Text(timerInterval: now...start, countsDown: true).monospacedDigit(), 26)
                 Text("to go")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
         case .days(let days):
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text("\(days)")
-                    .font(.system(size: 40, weight: .bold, design: .rounded))
+                figures(Text("\(days)"), 40)
                 Text("days")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -193,12 +198,13 @@ struct HolidayBlock: View {
 struct HolidayRectangular: View {
     let holiday: Holiday?
     let now: Date
+    @Environment(\.wrappedKey) private var key
 
     var body: some View {
         if let holiday {
             VStack(alignment: .leading, spacing: 1) {
                 Text(holiday.name)
-                    .font(.headline)
+                    .widgetName(.headline, .headline, key: key)
                     .widgetAccentable()
                     .lineLimit(1)
                 Text(Holidays.short(holiday.start))

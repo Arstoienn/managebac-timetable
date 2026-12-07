@@ -16,13 +16,16 @@ struct ClassLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: ClassActivityAttributes.self) { context in
             ActivityPanel(day: context.attributes)
+                .environment(\.wrappedKey, context.state.wrappedKey)
                 .activityBackgroundTint(Color.black)
                 .activitySystemActionForegroundColor(.white)
         } dynamicIsland: { context in
             let day = context.attributes
+            let key = context.state.wrappedKey
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.bottom) {
                     LitOnly { IslandOpen(day: day) }
+                        .environment(\.wrappedKey, key)
                 }
             } compactLeading: {
                 LitOnly {
@@ -30,6 +33,7 @@ struct ClassLiveActivity: Widget {
                         IslandLabel(day: day, stage: stage)
                     }
                 }
+                .environment(\.wrappedKey, key)
             } compactTrailing: {
                 if day.affordsMinutes {
                     LitOnly {
@@ -40,6 +44,7 @@ struct ClassLiveActivity: Widget {
                         // exactly behind the one that is showing
                         .frame(width: 50)
                     }
+                    .environment(\.wrappedKey, key)
                 }
             } minimal: {
                 /* Where another app has the island too and this is cut down
@@ -234,7 +239,9 @@ extension ClassActivityAttributes {
 
     /// Its colour as it goes on black, which the panel and the island are
     /// whatever the phone is set to.
-    func tint(_ block: Block) -> Color {
+    /// A block's colour: its subject's in Pixel, and under Glassmorphism the key.
+    func tint(_ block: Block, _ key: WrappedKey?) -> Color {
+        if let key { return key.color }
         if block.isLesson { return Timetable.tone(for: block.tint).onDark }
         return (block.tint == "Lunch" ? Tone.butter : .slate).onDark
     }
@@ -253,6 +260,7 @@ struct TimeSwitch<Panel: View>: View {
 
     let stages: [(stage: Stage, from: Date?)]
     var by = Means.curtains
+    @Environment(\.wrappedKey) private var key
     /// Where a panel sits in the room the largest one takes.
     var alignment = Alignment.center
     @ViewBuilder var panel: (Stage) -> Panel
@@ -261,7 +269,15 @@ struct TimeSwitch<Panel: View>: View {
         switch by {
         case .shutters:
             ZStack {
-                Color.black
+                /* What the panels are added onto. A panel is black but for
+                   what is written on it, and black adds nothing, so under
+                   Glassmorphism its ground and art show through every one,
+                   drawn once for the whole day. */
+                if let key {
+                    WrappedCorner(key: key, grain: false)
+                } else {
+                    Color.black
+                }
                 ForEach(stages.indices, id: \.self) { index in
                     whole(index).shuttered(from: stages[index].from,
                                            until: index + 1 < stages.count ? stages[index + 1].from : nil)
@@ -556,10 +572,11 @@ extension Font {
 struct BlockPanel: View {
     let day: ClassActivityAttributes
     let index: Int
+    @Environment(\.wrappedKey) private var key
 
     var body: some View {
         let block = day.blocks[index]
-        let tint = day.tint(block)
+        let tint = day.tint(block, key)
         let next = day.lesson(after: index)
         VStack(alignment: .leading, spacing: 3) {
             HStack(alignment: .firstTextBaseline) {
@@ -577,7 +594,7 @@ struct BlockPanel: View {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(block.isLesson ? block.title : (next.map { "Next: \($0.title)" } ?? block.title))
-                        .font(.system(size: 22, weight: .bold))
+                        .font(key == nil ? .system(size: 22, weight: .bold) : .heavy(size: 22))
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
                     Text(block.isLesson ? block.place : (next?.place ?? ""))
@@ -639,6 +656,7 @@ struct BlockPanel: View {
 struct BeforePanel: View {
     let day: ClassActivityAttributes
     let counts: Bool
+    @Environment(\.wrappedKey) private var key
 
     var body: some View {
         if let first = day.blocks.first, let from = day.countdownStart {
@@ -646,7 +664,7 @@ struct BeforePanel: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text("FIRST CLASS")
                         .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(day.tint(first))
+                        .foregroundStyle(day.tint(first, key))
                     Text("at \(Timetable.hhmm(first.start))")
                         .font(.system(size: 11))
                         .foregroundStyle(.white.opacity(0.6))
@@ -658,7 +676,7 @@ struct BeforePanel: View {
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 0) {
                         Text(first.title)
-                            .font(.system(size: 22, weight: .bold))
+                            .font(key == nil ? .system(size: 22, weight: .bold) : .heavy(size: 22))
                             .lineLimit(1)
                             .minimumScaleFactor(0.6)
                         Text(first.place)
@@ -671,12 +689,12 @@ struct BeforePanel: View {
                         Text(first.start, style: .timer)
                             .font(.countdown(30))
                             .multilineTextAlignment(.trailing)
-                            .foregroundStyle(day.tint(first))
+                            .foregroundStyle(day.tint(first, key))
                             .frame(width: 130, alignment: .trailing)
                     } else {
                         Text(Timetable.hhmm(first.start))
                             .font(.countdown(30))
-                            .foregroundStyle(day.tint(first))
+                            .foregroundStyle(day.tint(first, key))
                     }
                 }
                 if counts {
@@ -686,7 +704,7 @@ struct BeforePanel: View {
                         EmptyView()
                     }
                     .progressViewStyle(.linear)
-                    .tint(day.tint(first))
+                    .tint(day.tint(first, key))
                 }
                 if let then = day.lesson(after: 0) {
                     Text("Then  \(then.title) · \(Timetable.hhmm(then.start))")
@@ -712,6 +730,7 @@ struct BeforePanel: View {
    same, with the words in outline as well and without the countdown. */
 struct AfterPanel: View {
     let day: ClassActivityAttributes
+    @Environment(\.wrappedKey) private var key
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -750,7 +769,7 @@ struct AfterPanel: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background { Self.numeral(day, brightness: 0.4) }
+        .background { Self.numeral(day, brightness: 0.4, key: key) }
     }
 
     /// SF Pro at its widest.
@@ -804,12 +823,12 @@ struct AfterPanel: View {
        by 12 points that LockScreenPanel and DimPanel pad every stage with,
        and anything let past them would be out from under the shutters and
        curtains, and on show all day. */
-    static func numeral(_ day: ClassActivityAttributes, brightness: Double) -> some View {
+    static func numeral(_ day: ClassActivityAttributes, brightness: Double, key: WrappedKey?) -> some View {
         Color.clear
             .overlay(alignment: .trailing) {
                 if let weekday = weekday(of: day) {
                     Outline(text: Text("\(weekday)").font(wide(205)), line: 1.4,
-                            colour: .white.opacity(brightness))
+                            colour: (key?.color ?? .white).opacity(brightness))
                         .fixedSize()
                         .offset(x: -2, y: 8)
                 }
@@ -896,6 +915,7 @@ extension ClassActivityAttributes {
 struct DimStage: View {
     let day: ClassActivityAttributes
     let stage: Stage
+    @Environment(\.wrappedKey) private var key
 
     var body: some View {
         switch stage {
@@ -904,7 +924,7 @@ struct DimStage: View {
                 row {
                     Text(Timetable.hhmm(first.start))
                         .font(DimMinutes.big)
-                        .foregroundStyle(day.tint(first))
+                        .foregroundStyle(day.tint(first, key))
                 } right: {
                     names(first, upNext: true)
                 }
@@ -914,7 +934,7 @@ struct DimStage: View {
                 row {
                     DimMinutes(from: max(day.made, first.start.addingTimeInterval(-ClassActivityAttributes.dimLead)),
                                to: first.start, gap: nil)
-                        .foregroundStyle(day.tint(first))
+                        .foregroundStyle(day.tint(first, key))
                 } right: {
                     names(first, upNext: true)
                 }
@@ -926,7 +946,7 @@ struct DimStage: View {
                 // a class to its end, the second period of a double included
                 DimMinutes(from: block.start, to: block.isLesson ? day.classEnd(from: index) : block.end,
                            gap: block.isLesson ? nil : block.title.lowercased())
-                    .foregroundStyle(day.tint(block))
+                    .foregroundStyle(day.tint(block, key))
             } right: {
                 if let next {
                     names(next, upNext: true)
@@ -941,7 +961,7 @@ struct DimStage: View {
                 AfterPanel.words(outlined: true)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background { AfterPanel.numeral(day, brightness: 0.55) }
+            .background { AfterPanel.numeral(day, brightness: 0.55, key: key) }
         }
     }
 
@@ -968,7 +988,7 @@ struct DimStage: View {
                 .foregroundStyle(.white.opacity(0.5))
         }
         Text(block.title)
-            .font(.system(size: 22, weight: .bold))
+            .font(key == nil ? .system(size: 22, weight: .bold) : .heavy(size: 22))
             .lineLimit(1)
             .minimumScaleFactor(0.6)
         if !block.place.isEmpty {
@@ -1151,6 +1171,7 @@ struct DayStrip: View {
 struct IslandLabel: View {
     let day: ClassActivityAttributes
     let stage: Stage
+    @Environment(\.wrappedKey) private var key
 
     var body: some View {
         switch stage {
@@ -1160,7 +1181,7 @@ struct IslandLabel: View {
         case .block(let index):
             Text(day.blocks[index].short)
                 .font(.system(size: 13, weight: .bold))
-                .foregroundStyle(day.tint(day.blocks[index]))
+                .foregroundStyle(key == nil ? day.tint(day.blocks[index], key) : .white)
                 .lineLimit(1)
         case .after:
             Image(systemName: "checkmark.circle.fill")
@@ -1177,6 +1198,7 @@ struct IslandLabel: View {
 struct IslandMinutes: View {
     let day: ClassActivityAttributes
     let stage: Stage
+    @Environment(\.wrappedKey) private var key
 
     var body: some View {
         switch stage {
@@ -1193,7 +1215,7 @@ struct IslandMinutes: View {
             } else {
                 MinutesLeft(start: block.start, end: day.classEnd(from: index))
                     // grey, which IB Core and the gaps are, is too dim to read at this size
-                    .foregroundStyle(block.isLesson && block.tint != Timetable.core ? day.tint(block) : .white)
+                    .foregroundStyle(key != nil || (block.isLesson && block.tint != Timetable.core) ? day.tint(block, key) : .white)
             }
         case .after:
             Text("done")
@@ -1266,6 +1288,7 @@ struct MinutesLeft: View {
    (see TimeSwitch), one stage for each class, as the island's minutes. */
 struct IslandOpen: View {
     let day: ClassActivityAttributes
+    @Environment(\.wrappedKey) private var key
 
     var body: some View {
         TimeSwitch(stages: day.minuteStages, alignment: .leading) { stage in
@@ -1279,16 +1302,16 @@ struct IslandOpen: View {
         switch stage {
         case .before, .soon:
             if let first = day.blocks.first {
-                row(time: first.start, small: "first bell", tint: day.tint(first), block: first, upNext: true)
+                row(time: first.start, small: "first bell", tint: day.tint(first, key), block: first, upNext: true)
             }
         case .block(let index):
             let block = day.blocks[index]
             if block.isLesson {
-                row(time: day.classEnd(from: index), small: "until", tint: day.tint(block), block: block, upNext: false)
+                row(time: day.classEnd(from: index), small: "until", tint: day.tint(block, key), block: block, upNext: false)
             } else if let next = day.lesson(after: index) {
-                row(time: block.end, small: "(\(block.title.lowercased()))", tint: day.tint(block), block: next, upNext: true)
+                row(time: block.end, small: "(\(block.title.lowercased()))", tint: day.tint(block, key), block: next, upNext: true)
             } else {
-                row(time: block.end, small: "until", tint: day.tint(block), block: block, upNext: false)
+                row(time: block.end, small: "until", tint: day.tint(block, key), block: block, upNext: false)
             }
         case .after:
             HStack(spacing: 10) {
@@ -1296,7 +1319,7 @@ struct IslandOpen: View {
                     .font(.system(size: 22))
                     .foregroundStyle(.green)
                 Text("That's the day")
-                    .font(.system(size: 17, weight: .bold))
+                    .font(key == nil ? .system(size: 17, weight: .bold) : .heavy(size: 17))
                 Spacer(minLength: 0)
             }
         }
@@ -1325,7 +1348,7 @@ struct IslandOpen: View {
                         .foregroundStyle(.white.opacity(0.5))
                 }
                 Text(block.title)
-                    .font(.system(size: 17, weight: .bold))
+                    .font(key == nil ? .system(size: 17, weight: .bold) : .heavy(size: 17))
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                 if !block.place.isEmpty {

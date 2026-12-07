@@ -56,8 +56,35 @@ struct SkyStrip: View {
 struct NameButton: View {
     let profile: Profile
     let edit: () -> Void
+    @Environment(\.pageStyle) private var style
 
     var body: some View {
+        if style.isGlass {
+            // Wrapped's controls are white pills with the words in the ground's colour
+            Button(action: edit) {
+                HStack(spacing: 6) {
+                    Text(profile.name)
+                        .lineLimit(1)
+                    Text("·")
+                    Text(profile.form)
+                        .font(.heavy(.subheadline))
+                }
+                .font(.subheadline)
+                .foregroundStyle(Wrapped.onKey)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 36)
+                .background(.white, in: .capsule)
+                .contentShape(.capsule)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(profile.name), \(profile.form)")
+            .accessibilityHint("Changes your name, form and classes")
+        } else {
+            pixelBody
+        }
+    }
+
+    private var pixelBody: some View {
         Button(action: edit) {
             HStack(spacing: 8) {
                 Image(systemName: "person.crop.circle")
@@ -86,11 +113,36 @@ struct NameButton: View {
 struct WeatherReading: View {
     let weather: Weather
     let isDay: Bool
+    @Environment(\.pageStyle) private var style
 
     var body: some View {
         let range = [weather.high.map { "H " + Weather.degrees($0) }, weather.low.map { "L " + Weather.degrees($0) }]
             .compactMap { $0 }.joined(separator: "  ")
         let detail = [weather.place, range].filter { !$0.isEmpty }
+        if style.isGlass {
+            // one line on a pill of frosted glass, in the white of the chrome: the sky, the
+            // temperature and the conditions, and nothing more
+            HStack(spacing: 6) {
+                Image(systemName: weather.sky.symbol(isDay: isDay))
+                    .symbolRenderingMode(.hierarchical)
+                Text(Weather.degrees(weather.temperature))
+                    .font(.heavy(.subheadline))
+                Text(weather.sky.label(isDay: isDay))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .font(.subheadline.monospacedDigit())
+            .foregroundStyle(.white)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 36)
+            .glassPill()
+            .accessibilityElement(children: .combine)
+        } else {
+            pixelBody(detail: detail)
+        }
+    }
+
+    private func pixelBody(detail: [String]) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(Weather.degrees(weather.temperature))
@@ -120,8 +172,89 @@ struct HolidayCard: View {
     let now: Date
     /// The column the later holidays' symbols sit in; it grows with the text size.
     @ScaledMetric(relativeTo: .subheadline) private var iconWidth: CGFloat = 22
+    @Environment(\.pageStyle) private var style
 
     var body: some View {
+        if style.isGlass {
+            glassBody
+        } else {
+            pixelBody
+        }
+    }
+
+    /* Under Glassmorphism, as a Wrapped stat page: the count large and
+       heavy, and the sentence it belongs to beside it, "days until
+       Christmas", the name in the heavy face and the rest in the light one.
+       The later ones are a list under it, ruled off in the key. */
+    @ViewBuilder
+    private var glassBody: some View {
+        let upcoming = Holidays.upcoming(at: now)
+        if let next = upcoming.first {
+            let countdown = Holidays.countdown(to: next, at: now)
+            VStack(alignment: .leading, spacing: 12) {
+                Text(countdown == .today ? "Holiday today" : "Next holiday")
+                    .boxTitle(.red)
+                HStack(alignment: .center, spacing: 14) {
+                    // the figure takes its width first, and the sentence wraps in what is left
+                    CountdownBadge(countdown: countdown, now: now)
+                        .layoutPriority(1)
+                    VStack(alignment: .leading, spacing: 3) {
+                        RisingText(text: Text.words([(countdownWords(countdown), .light(.title3)), (next.name, .heavy(.title3))]),
+                                   topic: countdownWords(countdown) + next.name)
+                            .lineLimit(3)
+                            .minimumScaleFactor(0.7)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text("\(next.localName) · \(next.dateText)")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                        if let off = next.dayOffText {
+                            Text(off)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                let later = upcoming.dropFirst().prefix(3)
+                if !later.isEmpty {
+                    VStack(spacing: 0) {
+                        ForEach(later) { holiday in
+                            HStack(spacing: 10) {
+                                Text(holiday.name)
+                                    .font(.heavy(.subheadline))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.8)
+                                Text(Holidays.short(holiday.start))
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                                Spacer(minLength: 4)
+                                CountdownLabel(countdown: Holidays.countdown(to: holiday, at: now), now: now)
+                                    .font(.footnote.monospacedDigit())
+                            }
+                            .padding(.vertical, 9)
+                            .overlay(alignment: .top) { KeyRule() }
+                        }
+                    }
+                }
+            }
+            .padding(20)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .box()
+        }
+    }
+
+    /// What goes before the holiday's name, by how far off it is.
+    private func countdownWords(_ countdown: Countdown) -> String {
+        switch countdown {
+        case .today: "Today is "
+        case .timer: "to go until "
+        case .days(let days): days == 1 ? "day until " : "days until "
+        }
+    }
+
+    @ViewBuilder
+    private var pixelBody: some View {
         let upcoming = Holidays.upcoming(at: now)
         if let next = upcoming.first {
             let countdown = Holidays.countdown(to: next, at: now)
@@ -189,8 +322,36 @@ struct HolidayCard: View {
 struct CountdownBadge: View {
     let countdown: Countdown
     let now: Date
+    @Environment(\.pageStyle) private var style
 
     var body: some View {
+        if style.isGlass {
+            // Wrapped's stat figure: heavy and a little narrower than its letters, in red;
+            // the words that go with it are in the sentence beside it
+            Group {
+                switch countdown {
+                case .today:
+                    Text("Today")
+                        .font(.system(size: 30, weight: .black).width(.expanded))
+                case .timer(let start):
+                    Text(timerInterval: now...start, countsDown: true)
+                        .font(.system(size: 34, weight: .black).monospacedDigit())
+                case .days(let days):
+                    // counted up from nought as the page opens
+                    CountUp(value: days)
+                        .font(.system(size: 64, weight: .black))
+                }
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            // the one red on the page: the count to the next day off
+            .foregroundStyle(.red)
+        } else {
+            pixelBody
+        }
+    }
+
+    private var pixelBody: some View {
         VStack(alignment: .trailing, spacing: -2) {
             switch countdown {
             case .today:
@@ -221,8 +382,85 @@ struct CountdownBadge: View {
 struct NowCard: View {
     let snapshot: Snapshot
     let now: Date
+    @Environment(\.pageStyle) private var style
 
     var body: some View {
+        if style.isGlass {
+            glassBody
+        } else {
+            pixelBody
+        }
+    }
+
+    /* Under Glassmorphism, as a Wrapped page says a thing: one sentence with
+       its data in the heavy face and the words round it in the light one —
+       "Physics HL ends in 23 min" — then the room and the teacher, and the
+       time running out as Wrapped's white timer line. */
+    private var glassBody: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let current = snapshot.current {
+                Text("Now · until \(Timetable.hhmm(current.segment.end))")
+                    .boxTitle(.accentColor)
+                sentence(current.segment.shortTitle, " ends in ", "\(minutesLeft(current)) min")
+                Details(segment: current.segment, showsStaff: isFirstClass(current))
+                TimerLine(progress: current.progress(at: now))
+                    .padding(.top, 2)
+                if let next = snapshot.upcoming.first {
+                    NextLine(item: next, label: "Next")
+                        .padding(.top, 4)
+                }
+            } else if let holiday = snapshot.holidayToday {
+                Text("No class today")
+                    .boxTitle(.red)
+                Text(holiday.name)
+                    .font(.heavy(.title))
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.6)
+                Text("\(holiday.localName) · \(holiday.offReason)")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                if let next = snapshot.upcoming.first {
+                    NextLine(item: next, label: snapshot.dayLabel)
+                        .padding(.top, 4)
+                }
+                daysOffAhead
+            } else if let next = snapshot.upcoming.first {
+                Text("Next · \(snapshot.dayLabel)")
+                    .boxTitle(.accentColor)
+                if snapshot.isToday {
+                    sentence(next.segment.shortTitle, " in ", "\(minutesLeft(until: next.start)) min")
+                } else {
+                    sentence(next.segment.shortTitle, " at ", Timetable.hhmm(next.segment.start))
+                }
+                Details(segment: next.segment, showsStaff: isFirstClass(next))
+                daysOffAhead
+            } else {
+                Text("Nothing on the timetable")
+                    .font(.heavy(.headline))
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .box()
+    }
+
+    /// "Physics HL ends in 23 min": the name and the figure heavy, the words between light.
+    /// A new class brings it up a word at a time; the minutes tick over in place.
+    private func sentence(_ name: String, _ words: String, _ figure: String) -> some View {
+        RisingText(text: Text.words([(name, .heavy(.title2)), (words, .light(.title2)), (figure, .heavy(.title2))]),
+                   topic: name + words)
+            .lineLimit(3)
+            .minimumScaleFactor(0.6)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// Whether this is the day's first class, its form time: the one whose teacher is named.
+    private func isFirstClass(_ item: TimedSegment) -> Bool {
+        snapshot.day.first(where: \.segment.isLesson)?.id == item.id
+    }
+
+    @ViewBuilder
+    private var pixelBody: some View {
         let tint = snapshot.holidayToday != nil ? .red : snapshot.focus?.segment.tint ?? .accentColor
         VStack(alignment: .leading, spacing: 10) {
             if let current = snapshot.current {
@@ -300,7 +538,7 @@ struct NowCard: View {
         if let note = snapshot.daysOffAhead {
             Label(note, systemImage: "flag.fill")
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(.red)
+                .foregroundStyle(style.tint(.red))
         }
     }
 
@@ -314,9 +552,11 @@ struct NowCard: View {
 /// Room and teacher, under a name.
 struct Details: View {
     let segment: Segment
+    /// Under Glassmorphism, only the day's first class names its teacher.
+    var showsStaff = true
 
     var body: some View {
-        let parts = [segment.place, segment.staff].filter { !$0.isEmpty }
+        let parts = [segment.place, showsStaff ? segment.staff : ""].filter { !$0.isEmpty }
         if !parts.isEmpty {
             Text(parts.joined(separator: " · "))
                 .font(.subheadline)
@@ -328,8 +568,33 @@ struct Details: View {
 struct NextLine: View {
     let item: TimedSegment
     let label: String
+    @Environment(\.pageStyle) private var style
 
     var body: some View {
+        if style.isGlass {
+            // ruled off from the class above it, and said in the key: "Next  Maths  10:10 · S204"
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text(label)
+                    .font(.light(.footnote))
+                    .tracking(0.6)
+                    .foregroundStyle(.secondary)
+                Text(item.segment.title)
+                    .font(.heavy(.subheadline))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Spacer(minLength: 6)
+                Text([Timetable.hhmm(item.segment.start), item.segment.place].filter { !$0.isEmpty }.joined(separator: " · "))
+                    .font(.footnote.monospacedDigit())
+                    .lineLimit(1)
+            }
+            .padding(.top, 10)
+            .overlay(alignment: .top) { KeyRule() }
+        } else {
+            pixelBody
+        }
+    }
+
+    private var pixelBody: some View {
         HStack(spacing: 10) {
             Text(label)
                 .font(.subheadline)
@@ -362,13 +627,15 @@ struct DayPicker: View {
     let followed: Int?
     /// The days off for a national holiday, by cycle day, in this fortnight.
     let daysOff: [DayOff?]
+    @Environment(\.pageStyle) private var style
 
     var body: some View {
         VStack(spacing: 6) {
             ForEach(0..<2, id: \.self) { week in
                 HStack(spacing: 6) {
                     Text(Timetable.weekMarks[week])
-                        .font(DayPicker.big ? .system(size: 12, weight: .semibold) : .caption.weight(.semibold))
+                        .font(style.isGlass ? .light(.caption2)
+                              : DayPicker.big ? .system(size: 12, weight: .semibold) : .caption.weight(.semibold))
                         .foregroundStyle(.secondary)
                         // one line, smaller if a large text size won't fit it:
                         // the gutter is the same width on both rows, so the days line up
@@ -382,9 +649,12 @@ struct DayPicker: View {
                 }
             }
         }
-        .padding(10)
-        .glassEffect(.regular, in: .rect(cornerRadius: 24))
+        .padding(Self.inset)
+        .box(cornerRadius: 24)
     }
+
+    /// The box's padding round the chips.
+    static let inset: CGFloat = 10
 
     /// Larger on a Mac, where the picker is a window's half and not a
     /// phone's width, and the days read small across it.
@@ -403,23 +673,41 @@ struct DayPicker: View {
             // not a pick: left as one, "Today" stayed up over today's own list
             withAnimation(.snappy) { picked = day == followed ? nil : day }
         } label: {
-            VStack(spacing: 3) {
+            if style.isGlass {
+                // Wrapped's chips: the one picked filled in the key with the words in the
+                // ground's colour, the rest white on the dark; a day off is in the key. The
+                // label alone, small and in the middle, and the chip's corner concentric
+                // with the box's, the box's padding less round
+                let chip = RoundedRectangle(cornerRadius: style.innerRadius(0, gap: Self.inset), style: .continuous)
                 Text(week == 0 ? "\(weekday + 1)" : Timetable.dayNames[weekday])
-                    .font((Self.big ? Font.system(size: 14.5) : .subheadline).weight(isShown ? .bold : .regular))
-                Circle()
-                    .fill(day == today ? Color.yellow : .clear)
-                    .frame(width: Self.big ? 6 : 5, height: Self.big ? 6 : 5)
+                    .font((Self.big ? Font.system(size: 13) : .caption).weight(.black).width(.expanded))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .frame(maxWidth: .infinity, minHeight: Self.big ? 46 : 44)
+                    .foregroundStyle(isShown ? Wrapped.onKey : holiday != nil ? style.keyColor : .white)
+                    .background(isShown ? style.keyColor : Wrapped.scrim, in: chip)
+                    .contentShape(chip)
+            } else {
+                VStack(spacing: 3) {
+                    Text(week == 0 ? "\(weekday + 1)" : Timetable.dayNames[weekday])
+                        .font((Self.big ? Font.system(size: 14.5) : .subheadline).weight(isShown ? .bold : .regular))
+                    Circle()
+                        .fill(day == today ? Color.yellow : .clear)
+                        .frame(width: Self.big ? 6 : 5, height: Self.big ? 6 : 5)
+                }
+                .frame(maxWidth: .infinity, minHeight: Self.big ? 46 : 44)
+                // a day off is in red, as a calendar prints one
+                .foregroundStyle(holiday != nil ? Color.red : isShown ? Color.primary : .secondary)
+                .background {
+                    if isShown { Capsule().fill(.tint.opacity(0.2)) }
+                }
+                .contentShape(.capsule)
             }
-            .frame(maxWidth: .infinity, minHeight: Self.big ? 46 : 44)
-            // a day off is in red, as a calendar prints one
-            .foregroundStyle(holiday != nil ? Color.red : isShown ? Color.primary : .secondary)
-            .background {
-                if isShown { Capsule().fill(.tint.opacity(0.2)) }
-            }
-            .contentShape(.capsule)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(Timetable.dayNames[weekday]), \(Timetable.weekName(week))" + (holiday.map { ", no class, \($0.name)" } ?? ""))
+        .accessibilityLabel("\(Timetable.dayNames[weekday]), \(Timetable.weekName(week))" + (holiday.map { ", no class, \($0.name)" } ?? "")
+                            // under Glassmorphism no dot marks today, so it is said
+                            + (style.isGlass && day == today ? ", today" : ""))
         .accessibilityAddTraits(isShown ? .isSelected : [])
     }
 }
@@ -463,6 +751,7 @@ struct DayCard: View {
     /// starts where the times do, under it.
     var metrics = RowMetrics()
     @State private var timeWidth: CGFloat = 0
+    @Environment(\.pageStyle) private var style
 
     private static let weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]
 
@@ -476,26 +765,41 @@ struct DayCard: View {
             DayList(day: day, live: day == today, now: now, dayOff: dayOff)
                 .mask(alignment: .top) { Rectangle().padding(.top, pinned) }
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 14)
+        .padding(.horizontal, Self.inset)
+        // under Glassmorphism the banner sits as far in from the top as from the sides
+        .padding(.top, style.isGlass ? Self.inset : 14)
+        .padding(.bottom, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassEffect(.regular, in: .rect(cornerRadius: 28))
+        .box()
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
     }
 
     /// Which day the list underneath is: "Tomorrow · Monday · Even week", with
     /// the way back to the clock once a day has been picked by hand.
+    @ViewBuilder
     private var header: some View {
-        let lead: String? = day == today ? "Today"
+        if style.isGlass {
+            banner
+        } else {
+            pixelHeader
+        }
+    }
+
+    private var lead: String? {
+        day == today ? "Today"
             : !snapshot.isToday && snapshot.day.first?.cycleDay == day ? snapshot.dayLabel
             : nil
+    }
+
+    private var pixelHeader: some View {
+        let lead = lead
         let name = Self.weekdays[day % 5]
         // the button is set on the middle of the title's line, not on its
         // baseline: its own text is smaller, and by the baseline it hung low
         return HStack(spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(lead == name ? name : lead ?? name)
-                    .font(.dayTitle)
+                    .display(.dayTitle)
                 Text((lead == nil || lead == name ? "" : name + " · ") + Timetable.weekName(day / 5))
                     .font(.dayTitleDetail)
                     .foregroundStyle(.secondary)
@@ -528,6 +832,50 @@ struct DayCard: View {
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { timeWidth = $0 }
         }
     }
+
+    /* Under Glassmorphism, the day on a banner across the top of the card:
+       filled in the key, its words in the ground's colour and centred, and
+       its corners concentric with the card's. Once a day has been picked by
+       hand, the way back to the clock is a white button at its right. */
+    private var banner: some View {
+        let lead = lead
+        let name = Self.weekdays[day % 5]
+        return VStack(spacing: 2) {
+            Text(lead == name ? name : lead ?? name)
+                .display(.dayTitle)
+            Text((lead == nil || lead == name ? "" : name + " · ") + Timetable.weekName(day / 5))
+                .font(.light(.subheadline))
+                .opacity(0.72)
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+        .foregroundStyle(Wrapped.onKey)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
+        // the same room either side, so the words stay centred with the button there or not
+        .padding(.horizontal, 52)
+        .background(style.keyColor, in: RoundedRectangle(cornerRadius: style.innerRadius(0, gap: Self.inset), style: .continuous))
+        .overlay(alignment: .trailing) {
+            if picked != nil {
+                Button {
+                    withAnimation(.snappy) { picked = nil }
+                } label: {
+                    Image(systemName: "arrow.uturn.backward")
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(Wrapped.onKey)
+                        .frame(width: 34, height: 34)
+                        .background(.white, in: .circle)
+                        .contentShape(.circle)
+                }
+                .buttonStyle(.plain)
+                .padding(.trailing, 10)
+                .accessibilityLabel("Back to today")
+            }
+        }
+    }
+
+    /// Under Glassmorphism, how far in from the card's edge its banner sits.
+    private static let inset: CGFloat = 8
 }
 
 extension EnvironmentValues {
@@ -587,16 +935,19 @@ extension Color {
 struct PillButtonStyle: ButtonStyle {
     /// The small one, for the end of a title's line: no taller than the title.
     var compact = false
+    /// Under Glassmorphism, Wrapped's pill: white, with the words in the ground's colour.
+    @Environment(\.pageStyle) private var style
 
     func makeBody(configuration: Configuration) -> some View {
         // what it takes a touch on reaches this far past what is drawn
         let reach: CGFloat = compact ? 9 : 5
         configuration.label
             .font((compact ? Font.footnote : .subheadline).weight(.semibold))
-            .foregroundStyle(Color.plainBackground)
+            .foregroundStyle(style.isGlass ? Wrapped.onKey : Color.plainBackground)
             .padding(.horizontal, compact ? 10 : 14)
             .frame(minHeight: compact ? 26 : 34)
-            .background(Color.primary.opacity(configuration.isPressed ? 0.5 : 0.7), in: .capsule)
+            .background(style.isGlass ? Color.white.opacity(configuration.isPressed ? 0.7 : 1)
+                        : Color.primary.opacity(configuration.isPressed ? 0.5 : 0.7), in: .capsule)
             .shadow(color: .black.opacity(0.12), radius: 2, y: 1)
             .scaleEffect(configuration.isPressed ? 0.95 : 1)
             .animation(.snappy(duration: 0.15), value: configuration.isPressed)
@@ -613,6 +964,7 @@ struct PillButtonStyle: ButtonStyle {
 struct DayOffNotice: View {
     let dayOff: DayOff
     @Binding var showsUsual: Bool
+    @Environment(\.pageStyle) private var style
 
     var body: some View {
         let holiday = dayOff.holiday
@@ -620,11 +972,11 @@ struct DayOffNotice: View {
             VStack(spacing: 4) {
                 Image(systemName: holiday.symbol)
                     .font(.largeTitle)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(style.tint(.red))
                     .padding(.bottom, 6)
                     .accessibilityHidden(true)
                 Text("No class")
-                    .font(.title3.weight(.bold))
+                    .display(.title3.weight(.bold))
                 Text("\(holiday.name) · \(holiday.localName)")
                     .font(.subheadline.weight(.semibold))
                 Text("\(Holidays.short(dayOff.date)) · \(holiday.offReason)")
@@ -660,6 +1012,7 @@ struct DayList: View {
     var dayOff: DayOff?
     /// Whether a day off has its usual classes listed under its notice.
     @State private var showsUsual = false
+    @Environment(\.pageStyle) private var style
 
     var body: some View {
         Group {
@@ -674,15 +1027,25 @@ struct DayList: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 12)
                         // none of it is running, whatever the time
-                        rows(live: false)
+                        list(live: false)
                     }
                 }
             } else {
-                rows(live: live)
+                list(live: live)
             }
         }
         // asked for on one day off, not on every one after it
         .onChange(of: day) { showsUsual = false }
+    }
+
+    /// The day's classes: under Glassmorphism, down a line (GlassTimeline).
+    @ViewBuilder
+    private func list(live: Bool) -> some View {
+        if style.isGlass {
+            GlassTimeline(line: Timetable.lines[day], live: live, now: now)
+        } else {
+            rows(live: live)
+        }
     }
 
     private func rows(live: Bool) -> some View {
@@ -696,13 +1059,14 @@ struct DayList: View {
                     .foregroundStyle(.secondary)
                     .padding()
             }
-            ForEach(Array(line.enumerated()), id: \.offset) { _, segment in
+            ForEach(Array(line.enumerated()), id: \.offset) { index, segment in
                 let isNow = live && Double(segment.start) <= minute && minute < Double(segment.end)
                 let isDone = live && minute >= Double(segment.end)
                 let progress = isNow ? (minute - Double(segment.start)) / Double(segment.minutes) : 0
                 Group {
                     if segment.isLesson {
-                        LessonRow(segment: segment, isNow: isNow, minutesLeft: Int((Double(segment.end) - minute).rounded(.up)))
+                        LessonRow(segment: segment, isNow: isNow, minutesLeft: Int((Double(segment.end) - minute).rounded(.up)),
+                                  progress: progress)
                     } else {
                         GapRow(segment: segment)
                     }
@@ -738,6 +1102,8 @@ struct LessonRow: View {
     let segment: Segment
     let isNow: Bool
     let minutesLeft: Int
+    /// How far through it is, while it is on.
+    var progress: Double = 0
     var metrics = RowMetrics()
     @State private var showsHomework = false
     @State private var showsSchool = false
@@ -746,7 +1112,7 @@ struct LessonRow: View {
         Button {
             showsHomework = true
         } label: {
-            row
+            pixelRow
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -759,7 +1125,7 @@ struct LessonRow: View {
         }
     }
 
-    private var row: some View {
+    private var pixelRow: some View {
         HStack(alignment: .top, spacing: metrics.gap) {
             VStack(alignment: .trailing, spacing: 1) {
                 Text(Timetable.hhmm(segment.start))
@@ -824,6 +1190,10 @@ struct GapRow: View {
     var metrics = RowMetrics()
 
     var body: some View {
+        pixelBody
+    }
+
+    private var pixelBody: some View {
         HStack(spacing: metrics.gap) {
             Text(Timetable.hhmm(segment.start))
                 .font(.footnote.monospacedDigit())

@@ -11,9 +11,17 @@ import Foundation
    in turn (see TimeSwitch in the widget). Nothing has to be updated after it
    starts. */
 struct ClassActivityAttributes: ActivityAttributes {
-    /// Nothing changes once the day is laid out.
+    /// Nothing changes once the day is laid out, but for the look it is drawn in.
     struct ContentState: Codable, Hashable {
         var revision = 0
+        /// Glassmorphism's key colour, when that is the look picked in the app;
+        /// nil for Pixel, and for a day put up before there was a choice.
+        var key: String? = nil
+
+        /// The state for the look the app has now.
+        static var current: Self { Self(key: SharedLook.key?.rawValue) }
+
+        var wrappedKey: WrappedKey? { key.flatMap(WrappedKey.init(rawValue:)) }
     }
 
     /// One stretch of the day: a class, or the gap between two.

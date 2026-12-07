@@ -16,6 +16,55 @@ extension View {
     func widgetTextSize() -> some View {
         dynamicTypeSize(...DynamicTypeSize.large)
     }
+
+    /// Draws the widget in the look the app last picked (SharedLook).
+    func wrappedLook() -> some View {
+        modifier(WidgetLook())
+    }
+}
+
+/* Glassmorphism, where the app last picked it: every word and number in
+   its key colour, names in its wide, heavy face, and, on the Home Screen in
+   full colour, its dark ground with the art in a corner (Backdrop), so the
+   words are white whether the phone is light or dark. Tinted and clear
+   Home Screens, and the Lock Screen, colour a widget themselves, and get
+   the type alone. */
+private struct WidgetLook: ViewModifier {
+    @Environment(\.widgetRenderingMode) private var renderingMode
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        let key = SharedLook.key
+        content
+            .environment(\.wrappedKey, key)
+            .environment(\.colorScheme, key != nil && renderingMode == .fullColor ? .dark : colorScheme)
+    }
+}
+
+extension View {
+    /// A name or a number in a widget: `pixel` in the pixel look, and under
+    /// Glassmorphism `size` in its wide, heavy face. The weight and width are
+    /// set on the text, not carried in the font (Font.heavy): a widget drew
+    /// those at the regular weight.
+    @ViewBuilder
+    func widgetName(_ pixel: Font, _ size: Font, key: WrappedKey?) -> some View {
+        if key == nil {
+            font(pixel)
+        } else {
+            font(size).fontWeight(.black).fontWidth(.expanded)
+        }
+    }
+}
+
+/// Glassmorphism's thin line between rows, in the key.
+struct KeyLine: View {
+    let key: WrappedKey
+
+    var body: some View {
+        Rectangle()
+            .fill(key.color.opacity(0.35))
+            .frame(height: 1)
+    }
 }
 
 /// The small caps line over a block: "NOW · until 11:05".
@@ -23,12 +72,13 @@ struct Eyebrow: View {
     let title: String
     let detail: String
     let tint: Color
+    @Environment(\.wrappedKey) private var key
 
     var body: some View {
         HStack(spacing: 4) {
             Text(title)
                 .fontWeight(.bold)
-                .foregroundStyle(tint)
+                .foregroundStyle(tint.keyed(key))
                 .widgetAccentable()
             Text(detail)
                 .foregroundStyle(.secondary)
@@ -42,6 +92,7 @@ struct Eyebrow: View {
 /// A progress bar the system fills in by itself between two bells.
 struct BellBar: View {
     let segment: TimedSegment
+    @Environment(\.wrappedKey) private var key
 
     var body: some View {
         ProgressView(timerInterval: segment.interval, countsDown: false) {
@@ -50,7 +101,8 @@ struct BellBar: View {
             EmptyView()
         }
         .progressViewStyle(.linear)
-        .tint(segment.segment.tint)
+        // under Glassmorphism the bar of the class that is on is white, as on the page
+        .tint(key == nil ? segment.segment.tint : .white)
     }
 }
 
@@ -68,25 +120,38 @@ struct TimeLeft: View {
 struct LeadIn: View {
     let label: String
     let name: String
+    @Environment(\.wrappedKey) private var key
 
     var body: some View {
-        Text("\(Text(label).foregroundStyle(.secondary)) \(Text(name).fontWeight(.semibold))")
+        let name = key == nil ? Text(name).fontWeight(.semibold) : Text(name).fontWeight(.black).fontWidth(.expanded)
+        Text("\(Text(label).foregroundStyle(.secondary)) \(name)")
     }
 }
 
 /// One upcoming class: colour bar, name, time and room.
 struct UpcomingRow: View {
     let item: TimedSegment
+    /// Which class of the day it is, which Glassmorphism puts where the colour bar was.
+    var number: Int? = nil
+    @Environment(\.wrappedKey) private var key
 
     var body: some View {
         HStack(spacing: 7) {
-            Capsule()
-                .fill(item.segment.tint)
-                .frame(width: 3)
-                .widgetAccentable()
+            if let key, let number {
+                Text("\(number)")
+                    .widgetName(.caption, .caption, key: key)
+                    .foregroundStyle(key.color)
+                    .widgetAccentable()
+                    .frame(minWidth: 12, alignment: .leading)
+            } else {
+                Capsule()
+                    .fill(item.segment.tint.keyed(key))
+                    .frame(width: 3)
+                    .widgetAccentable()
+            }
             VStack(alignment: .leading, spacing: 0) {
                 Text(item.segment.shortTitle)
-                    .font(.caption.weight(.semibold))
+                    .widgetName(.caption.weight(.semibold), .caption, key: key)
                     .lineLimit(1)
                 Text([Timetable.hhmm(item.segment.start), item.segment.place].filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(.caption2)
@@ -103,13 +168,14 @@ struct UpcomingRow: View {
 struct FocusBlock: View {
     let snapshot: Snapshot
     var showsNext = true
+    @Environment(\.wrappedKey) private var key
 
     var body: some View {
         if let now = snapshot.current {
             VStack(alignment: .leading, spacing: 2) {
                 Eyebrow(title: "Now", detail: "until " + Timetable.hhmm(now.segment.end), tint: now.segment.tint)
                 Text(now.segment.shortTitle)
-                    .font(.title3.weight(.bold))
+                    .widgetName(.title3.weight(.bold), .title3, key: key)
                     .lineLimit(2)
                     .minimumScaleFactor(0.7)
                     .widgetAccentable()
@@ -141,7 +207,7 @@ struct FocusBlock: View {
             VStack(alignment: .leading, spacing: 2) {
                 Eyebrow(title: "No class today", detail: "", tint: .red)
                 Text(holiday.name)
-                    .font(.title3.weight(.bold))
+                    .widgetName(.title3.weight(.bold), .title3, key: key)
                     .lineLimit(2)
                     .minimumScaleFactor(0.7)
                     .widgetAccentable()
@@ -164,7 +230,7 @@ struct FocusBlock: View {
             VStack(alignment: .leading, spacing: 2) {
                 Eyebrow(title: "Next", detail: snapshot.dayLabel, tint: next.segment.tint)
                 Text(next.segment.shortTitle)
-                    .font(.title3.weight(.bold))
+                    .widgetName(.title3.weight(.bold), .title3, key: key)
                     .lineLimit(2)
                     .minimumScaleFactor(0.7)
                     .widgetAccentable()
@@ -199,11 +265,14 @@ struct FocusBlock: View {
 }
 
 /// The colour behind a Home Screen widget: the subject's tint washing in from
-/// the corner. Lock Screen widgets keep the system's own.
+/// the corner, or under Glassmorphism its ground and art. Lock Screen widgets
+/// keep the system's own.
 struct Backdrop: View {
     @Environment(\.widgetFamily) private var family
     @Environment(\.widgetRenderingMode) private var renderingMode
     let tint: Color?
+    /// Read here and not from the widget's own surroundings, which its background may not share.
+    private let key = SharedLook.key
 
     var body: some View {
         switch family {
@@ -212,13 +281,22 @@ struct Backdrop: View {
             Color.clear
         #endif
         default:
-            ZStack {
-                Rectangle().fill(.background)
-                if let tint, renderingMode == .fullColor {
-                    LinearGradient(colors: [tint.opacity(0.30), tint.opacity(0.04)],
-                                   startPoint: .topLeading, endPoint: .bottomTrailing)
-                }
+            if let key, renderingMode == .fullColor {
+                WrappedCorner(key: key)
+            } else {
+                pixel
+            }
+        }
+    }
+
+    private var pixel: some View {
+        ZStack {
+            Rectangle().fill(.background)
+            if let tint, renderingMode == .fullColor {
+                LinearGradient(colors: [tint.opacity(0.30), tint.opacity(0.04)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
             }
         }
     }
 }
+

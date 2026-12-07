@@ -50,6 +50,23 @@ struct ContentView: View {
     @State private var pull: CGFloat?
     /// The iPad's idle screen, up in place of the page while it is charging.
     private var idle = IdleMode.shared
+    /// The page's look (`PageLook.swift`), its key colour under Glassmorphism, and
+    /// whether the look has been asked for yet.
+    @AppStorage(PageLook.key) private var look = PageLook.pixel
+    @AppStorage(WrappedKey.key) private var lookKey = WrappedKey.lilac
+    @AppStorage(PageLook.askedKey) private var lookAsked = false
+
+    private var style: PageStyle { PageStyle(look: look, key: lookKey) }
+
+    /* Those who set up before there was a choice of look are asked once,
+       the next time the page is up; new people are asked in setup. */
+    private var askingLook: Binding<Bool> {
+        Binding {
+            profile != nil && !lookAsked && !idle.showing && !editing
+        } set: { showing in
+            if !showing { lookAsked = true }
+        }
+    }
 
     private var boxOrder: Binding<[Box]> {
         Binding {
@@ -118,8 +135,21 @@ struct ContentView: View {
         .sheet(isPresented: $homework.signingIn) {
             ManageBacSignIn()
         }
+        .sheet(isPresented: askingLook) {
+            LookQuestion { lookAsked = true }
+        }
         // ManageBac is read from a page that has to be in the window to load here
         .background { ManageBacReading() }
+        .environment(\.pageStyle, style)
+        // the widgets and the day on the Lock Screen are drawn in the look too
+        .onChange(of: style, initial: true) { shareLook() }
+    }
+
+    /// Hands the look to the widgets and the Live Activity, which redraw in it when it has changed.
+    private func shareLook() {
+        guard SharedLook.save(style.isGlass ? style.key : nil) else { return }
+        WidgetCenter.shared.reloadAllTimelines()
+        Task { await ClassActivityManager.restyle() }
     }
 
     /* A finger pulling the settings page in from the right edge, or pushing
@@ -172,29 +202,35 @@ struct ContentView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    DateHeader()
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        // beside the clock, where the date above it has the full width
-                        .overlay(alignment: .bottomTrailing) {
-                            Button {
-                                withAnimation(.snappy(duration: 0.3)) { settingsOpen = true }
-                            } label: {
-                                Image(systemName: "gearshape")
-                                    .font(.body.weight(.medium))
-                                    .frame(width: 38, height: 38)
-                            }
-                            .buttonStyle(.plain)
-                            .glassEffect(.regular.interactive(), in: .circle)
-                            .offset(y: 6)
-                            .accessibilityLabel("Settings")
+                    if style.isGlass {
+                        GlassHeader(weather: weather.current, isDay: phase != .night) {
+                            withAnimation(.snappy(duration: 0.3)) { settingsOpen = true }
                         }
-                    SkyStrip(profile: profile, weather: weather.current, isDay: phase != .night) {
-                        editing = true
-                    }
-                    .onGeometryChange(for: CGRect.self) { proxy in
-                        proxy.frame(in: .named("page"))
-                    } action: { frame in
-                        skyWindow = frame
+                    } else {
+                        DateHeader()
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            // beside the clock, where the date above it has the full width
+                            .overlay(alignment: .bottomTrailing) {
+                                Button {
+                                    withAnimation(.snappy(duration: 0.3)) { settingsOpen = true }
+                                } label: {
+                                    Image(systemName: "gearshape")
+                                        .font(.body.weight(.medium))
+                                        .frame(width: 38, height: 38)
+                                }
+                                .buttonStyle(.plain)
+                                .glassEffect(.regular.interactive(), in: .circle)
+                                .offset(y: 6)
+                                .accessibilityLabel("Settings")
+                            }
+                        SkyStrip(profile: profile, weather: weather.current, isDay: phase != .night) {
+                            editing = true
+                        }
+                        .onGeometryChange(for: CGRect.self) { proxy in
+                            proxy.frame(in: .named("page"))
+                        } action: { frame in
+                            skyWindow = frame
+                        }
                     }
                     ReorderableStack(order: boxOrder, scroller: scroller) { box in
                         switch box {
@@ -208,11 +244,15 @@ struct ContentView: View {
                         case .homework: HomeworkCard(now: now)
                         }
                     }
+                    // the key is left to the clock and the day picked; the boxes are in white
+                    .whiteInk()
                 }
                 .padding(.horizontal)
                 .padding(.top, 12)
                 .padding(.bottom, 40)
                 .coordinateSpace(.named("page"))
+                // under Glassmorphism every word is in the one key colour
+                .keyInk()
             }
             .scrollPosition($scrollPosition)
             // keep the Lock Screen's day going: today's up, the next one booked
@@ -241,11 +281,16 @@ struct ContentView: View {
             .background {
                 backdrop(scene)
                     .ignoresSafeArea()
+                // under Glassmorphism, the icons falling through the sky behind the boxes
+                if style.isGlass {
+                    FallingIcons(key: lookKey)
+                        .ignoresSafeArea()
+                }
             }
             // the backdrop again over the top of the screen, thinning out just below the
             // status bar, so the page fades away as it slides up under the clock
             .overlay {
-                backdrop(scene)
+                backdrop(scene, grain: false)
                     .mask(alignment: .top) {
                         LinearGradient(stops: [.init(color: .black, location: 0.6), .init(color: .clear, location: 1)],
                                        startPoint: .top, endPoint: .bottom)
@@ -255,7 +300,8 @@ struct ContentView: View {
                     .allowsHitTesting(false)
             }
             // every sky is dark at the top, so over one the page is always in its dark colours
-            .preferredColorScheme(scene == nil ? nil : .dark)
+            // and Glassmorphism is always on Wrapped's near-black
+            .preferredColorScheme(style.isGlass || scene != nil ? .dark : nil)
         }
         .task {
             // look again every couple of minutes; each refresh decides whether it is time to fetch
@@ -273,9 +319,64 @@ struct ContentView: View {
         }
     }
 
-    /// What is behind the page: the sky, from the first frame (`WeatherModel.scene`).
-    private func backdrop(_ scene: SkyScene) -> some View {
-        PixelSky(scene: scene, window: skyWindow.offsetBy(dx: pageOrigin.x, dy: pageOrigin.y))
+    /// What is behind the page: the sky, from the first frame (`WeatherModel.scene`),
+    /// or under Glassmorphism, Wrapped's art (`WrappedField`).
+    @ViewBuilder
+    private func backdrop(_ scene: SkyScene, grain: Bool = true) -> some View {
+        if style.isGlass {
+            WrappedField(key: lookKey, grain: grain)
+        } else {
+            PixelSky(scene: scene, window: skyWindow.offsetBy(dx: pageOrigin.x, dy: pageOrigin.y))
+        }
+    }
+}
+
+/* The top of the page under Glassmorphism: the weather on a pill of
+   glass with the gear for Settings beside it, both in the white of the
+   chrome, then the date centred under them; no clock, the phone has its
+   own. Whose timetable it is is in Settings. */
+private struct GlassHeader: View {
+    let weather: Weather?
+    let isDay: Bool
+    let settings: () -> Void
+
+    var body: some View {
+        VStack(spacing: 14) {
+            HStack(spacing: 8) {
+                if let weather {
+                    WeatherReading(weather: weather, isDay: isDay)
+                }
+                Button(action: settings) {
+                    Image(systemName: "gearshape")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 36, height: 36)
+                        .contentShape(.circle)
+                }
+                .buttonStyle(.plain)
+                .glassPill()
+                .accessibilityLabel("Settings")
+            }
+            .frame(maxWidth: .infinity)
+            GlassDate()
+        }
+    }
+}
+
+/* Today's date, spaced, turning over at midnight. It sits in the art at
+   the top, so it is chrome, and in white, as everything over Wrapped's art
+   is (its top-bar icons and timer): the key would sink into the art's own
+   lilac. A shade heavier than the light face, to hold its own on the
+   brightest of the art. */
+private struct GlassDate: View {
+    var body: some View {
+        TimelineView(.everyMinute) { context in
+            Text(context.date.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+                .font(.system(.subheadline, weight: .semibold).width(.expanded))
+                .tracking(0.8)
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+        }
     }
 }
 

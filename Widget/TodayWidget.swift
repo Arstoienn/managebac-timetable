@@ -12,6 +12,7 @@ struct TodayWidget: Widget {
             DayView(entry: entry)
                 .widgetTextSize()
                 .containerBackground(for: .widget) { Backdrop(tint: entry.snapshot.focus?.segment.tint) }
+                .wrappedLook()
         }
         .configurationDisplayName("Today")
         .description("The whole day, with the current block marked.")
@@ -21,6 +22,7 @@ struct TodayWidget: Widget {
 
 struct DayView: View {
     let entry: ClassEntry
+    @Environment(\.wrappedKey) private var key
 
     /// A break or lunch takes this much of a class's height.
     private static let gap: CGFloat = 0.62
@@ -38,7 +40,7 @@ struct DayView: View {
         return VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(snapshot.dayLabel)
-                    .font(.system(size: 17, weight: .semibold))
+                    .widgetName(.system(size: 17, weight: .semibold), .system(size: 17), key: key)
                     .widgetAccentable()
                 if let first = snapshot.day.first {
                     Text("\(Timetable.dayNames[first.cycleDay % 5]) · \(Timetable.weekName(first.cycleDay / 5))")
@@ -49,12 +51,12 @@ struct DayView: View {
                 if let now = snapshot.current {
                     TimeLeft(segment: now)
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(now.segment.tint)
+                        .foregroundStyle(now.segment.tint.keyed(key))
                 } else if let holiday = snapshot.holidayToday {
                     // the day below is the next school day; today is a day off
                     Label("No class today · \(holiday.localName)", systemImage: holiday.symbol)
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(.red)
+                        .foregroundStyle(Color.red.keyed(key))
                 }
             }
             .lineLimit(1)
@@ -103,6 +105,7 @@ struct DayView: View {
 struct DayRow: View {
     let item: TimedSegment
     let now: Date
+    @Environment(\.wrappedKey) private var key
     /// The height of a class row, which the text is sized from.
     let unit: CGFloat
     let height: CGFloat
@@ -111,6 +114,7 @@ struct DayRow: View {
         let segment = item.segment
         let isNow = item.contains(now)
         let title = min(16, unit * 0.40), detail = min(13, unit * 0.33)
+        let tint = segment.tint.keyed(key)
         HStack(spacing: 8) {
             Text(Timetable.hhmm(segment.start))
                 .font(.system(size: detail).monospacedDigit())
@@ -120,13 +124,13 @@ struct DayRow: View {
                 .frame(width: detail * 3.3, alignment: .leading)
             if segment.isLesson {
                 RoundedRectangle(cornerRadius: 1.5)
-                    .fill(segment.tint)
+                    .fill(tint)
                     .frame(width: 3)
                     .padding(.vertical, 3)
                     .widgetAccentable()
                 VStack(alignment: .leading, spacing: 0) {
                     Text(segment.shortTitle)
-                        .font(.system(size: title, weight: .semibold))
+                        .widgetName(.system(size: title, weight: .semibold), .system(size: title), key: key)
                         .lineLimit(1)
                     if !segment.place.isEmpty {
                         Text(segment.place)
@@ -165,7 +169,7 @@ struct DayRow: View {
         .background {
             if isNow {
                 RowFill(item: item, height: height)
-                    .background(segment.tint.opacity(0.12))
+                    .background(tint.opacity(0.12))
                     .clipShape(.rect(cornerRadius: 8))
             }
         }
@@ -181,6 +185,7 @@ struct DayRow: View {
 struct RowFill: View {
     let item: TimedSegment
     let height: CGFloat
+    @Environment(\.wrappedKey) private var key
 
     var body: some View {
         ProgressView(timerInterval: item.interval, countsDown: false) {
@@ -189,7 +194,7 @@ struct RowFill: View {
             EmptyView()
         }
         .progressViewStyle(.linear)
-        .tint(item.segment.tint.opacity(0.36))
+        .tint(item.segment.tint.keyed(key).opacity(0.36))
         // a few points tall with round ends: stretched past the row both
         // ways, what is left inside it has square corners and a straight edge
         .scaleEffect(x: 1.05, y: height, anchor: .center)

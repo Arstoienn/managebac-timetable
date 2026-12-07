@@ -20,7 +20,11 @@ import SwiftUI
    of the window, and the person would rather set the glass with the two
    sliders alone. With Reduce Transparency on, the glass is solid. */
 enum MacBackdrop: String, CaseIterable, Identifiable {
-    case sky, glass
+    /* Glassmorphism is the third choice beside them, but it is the page's
+       look (`PageLook.swift`), shared with setup and the phone, and not kept
+       here: picked, it is `PageLook.glassmorphism`, and this keeps the sky or
+       the glass to go back to. */
+    case sky, glass, wrapped
 
     var id: Self { self }
 
@@ -28,6 +32,7 @@ enum MacBackdrop: String, CaseIterable, Identifiable {
         switch self {
         case .sky: "Weather Sky"
         case .glass: "Liquid Glass"
+        case .wrapped: "Glassmorphism"
         }
     }
 
@@ -231,13 +236,22 @@ struct SeeThroughWindow: NSViewRepresentable {
    is real glass over a wash of colour. */
 struct BackdropChooser: View {
     @Binding var selection: MacBackdrop
+    @AppStorage(PageLook.key) private var look = PageLook.pixel
 
     var body: some View {
+        let shown = look == .glassmorphism ? MacBackdrop.wrapped : selection
         HStack(spacing: 18) {
             ForEach(MacBackdrop.allCases) { backdrop in
-                let chosen = backdrop == selection
+                let chosen = backdrop == shown
                 Button {
-                    withAnimation(.snappy) { selection = backdrop }
+                    withAnimation(.snappy) {
+                        if backdrop == .wrapped {
+                            look = .glassmorphism
+                        } else {
+                            look = .pixel
+                            selection = backdrop
+                        }
+                    }
                 } label: {
                     VStack(spacing: 7) {
                         BackdropPreview(backdrop: backdrop)
@@ -274,6 +288,7 @@ private struct BackdropPreview: View {
     let backdrop: MacBackdrop
     /// A partly cloudy afternoon, painted once.
     @State private var sky: CGImage?
+    @AppStorage(WrappedKey.key) private var lookKey = WrappedKey.lilac
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -295,6 +310,8 @@ private struct BackdropPreview: View {
                     .fill(.clear)
                     .glassEffect(.regular, in: .rect(cornerRadius: 8))
                     .padding(9)
+            case .wrapped:
+                WrappedField(key: lookKey, kind: .swatch)
             }
             page
         }
@@ -308,7 +325,7 @@ private struct BackdropPreview: View {
 
     /// The page in miniature: the date, and two boxes under it.
     private var page: some View {
-        let ink: Color = backdrop == .sky ? .white : .white.opacity(0.9)
+        let ink: Color = backdrop == .wrapped ? lookKey.color : backdrop == .sky ? .white : .white.opacity(0.9)
         return VStack(alignment: .leading, spacing: 4) {
             Capsule().fill(ink).frame(width: 30, height: 5)
             Capsule().fill(ink.opacity(0.6)).frame(width: 20, height: 3)

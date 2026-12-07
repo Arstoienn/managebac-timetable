@@ -12,6 +12,7 @@ struct NowNextWidget: Widget {
             NowNextView(entry: entry)
                 .widgetTextSize()
                 .containerBackground(for: .widget) { Backdrop(tint: entry.snapshot.focus?.segment.tint) }
+                .wrappedLook()
         }
         .configurationDisplayName("Now & Next")
         .description("The class you're in, the time left, and what's next.")
@@ -45,6 +46,12 @@ struct NowNextView: View {
 /// Now on the left; the next few classes on the right.
 struct MediumView: View {
     let snapshot: Snapshot
+    @Environment(\.wrappedKey) private var key
+
+    /// Which class of the day `item` is, counted from 1, when it is one of the day shown.
+    private func number(_ item: TimedSegment) -> Int? {
+        snapshot.day.filter(\.segment.isLesson).firstIndex { $0.id == item.id }.map { $0 + 1 }
+    }
 
     var body: some View {
         // whatever the left-hand block already shows is left off the list; on a
@@ -64,7 +71,13 @@ struct MediumView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
-                ForEach(later) { UpcomingRow(item: $0) }
+                ForEach(later) { item in
+                    // under Glassmorphism the rows are numbered, with a line in the key between them
+                    if let key, item.id != later.first?.id {
+                        KeyLine(key: key)
+                    }
+                    UpcomingRow(item: item, number: number(item))
+                }
                 Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -77,12 +90,13 @@ struct MediumView: View {
 #if os(iOS)
 struct RectangularView: View {
     let snapshot: Snapshot
+    @Environment(\.wrappedKey) private var key
 
     var body: some View {
         if let now = snapshot.current {
             VStack(alignment: .leading, spacing: 1) {
                 Text(now.segment.shortTitle)
-                    .font(.headline)
+                    .widgetName(.headline, .headline, key: key)
                     .widgetAccentable()
                     .lineLimit(1)
                 TimeLeft(segment: now)
@@ -100,7 +114,7 @@ struct RectangularView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Text(holiday.name)
-                    .font(.headline)
+                    .widgetName(.headline, .headline, key: key)
                     .widgetAccentable()
                     .lineLimit(1)
                 if let next = snapshot.upcoming.first {
@@ -117,7 +131,7 @@ struct RectangularView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Text(next.segment.shortTitle)
-                    .font(.headline)
+                    .widgetName(.headline, .headline, key: key)
                     .widgetAccentable()
                     .lineLimit(1)
                 Text(next.segment.place)

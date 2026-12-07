@@ -568,6 +568,7 @@ struct HomeworkBadge: View {
 struct HomeworkCard: View {
     let now: Date
 
+    @Environment(\.pageStyle) private var style
     var body: some View {
         let homework = Homework.shared
         let start = Timetable.calendar.startOfDay(for: now)
@@ -575,15 +576,14 @@ struct HomeworkCard: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Label("Homework", systemImage: "checklist")
-                    .font(.boxTitle)
-                    .textCase(.uppercase)
-                    .foregroundStyle(.indigo)
+                    .boxTitle(.indigo)
                 Spacer()
                 if homework.isLoading { ProgressView().controlSize(.small) }
             }
             switch homework.status {
             case .signedOut:
-                Text("Click a class to see what's set for it, once Timetable can read your ManageBac.")
+                Text(style.isGlass ? "Hold a class to see what's set for it, once Timetable can read your ManageBac."
+                     : "Click a class to see what's set for it, once Timetable can read your ManageBac.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -614,7 +614,7 @@ struct HomeworkCard: View {
         }
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassEffect(.regular.tint(Color.indigo.opacity(0.08)), in: .rect(cornerRadius: 28))
+        .box(tint: Color.indigo.opacity(0.08))
     }
 }
 
@@ -624,11 +624,12 @@ private struct HomeworkRow: View {
     let task: HomeworkTask
     let now: Date
     @State private var open = false
+    @Environment(\.pageStyle) private var style
 
     var body: some View {
         let homework = Homework.shared
         let subject = homework.subject(of: task)
-        let tint = subject.map(Timetable.tint(for:)) ?? .secondary
+        let tint = style.isGlass ? style.keyColor : subject.map(Timetable.tint(for:)) ?? .secondary
         let course = subject.map(Timetable.shortName)
             ?? homework.classes.first { $0.id == task.classID }?.name ?? ""
         Button {
@@ -640,7 +641,7 @@ private struct HomeworkRow: View {
                     .frame(width: 4, height: 30)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(task.title)
-                        .font(.subheadline.weight(.semibold))
+                        .font(style.isGlass ? .heavy(.subheadline) : .subheadline.weight(.semibold))
                         .lineLimit(1)
                     Text(course)
                         .font(.footnote)
@@ -650,7 +651,8 @@ private struct HomeworkRow: View {
                 Spacer(minLength: 6)
                 Text(task.dueText(at: now))
                     .font(.footnote.weight(.semibold).monospacedDigit())
-                    .foregroundStyle(task.isSoon(at: now) ? Color.red : .secondary)
+                    // under Glassmorphism, what is due soon is in the white Wrapped keeps for what needs you
+                    .foregroundStyle(task.isSoon(at: now) ? (style.isGlass ? Color.white : .red) : .secondary)
                     .lineLimit(1)
             }
             .contentShape(.rect)
