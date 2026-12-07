@@ -197,7 +197,7 @@ private struct SchoolScene: View {
             RealityView { content in
                 content.camera = .virtual
                 stage.install(await SchoolModel.geometry(), night: style.isGlass ? style.key : nil,
-                              glideIn: style.isGlass && !reduceMotion, in: &content)
+                              alive: style.isGlass && !reduceMotion, in: &content)
             } placeholder: {
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -302,6 +302,10 @@ final class SchoolStage {
     @ObservationIgnored private var fitted = false
     /// Glow's grey school: the room marked by its light alone.
     @ObservationIgnored private var night = false
+    /// Under Glow, whether the room's light breathes (not with Reduce Motion).
+    @ObservationIgnored private var alive = false
+    /// Which of the room's breath colours it has on, so it is swapped only when that changes.
+    @ObservationIgnored private var breathStep = -1
 
     private struct Tween {
         /// How much nearer by the end, as a log, and how far round.
@@ -316,17 +320,19 @@ final class SchoolStage {
 
     /* Puts the school in the view: in colour, or under Glow (`night`) in
        grey, by a dim cool light, with only the room lit, and still until
-       it is touched. `glideIn` starts the camera far off and high, so it
-       comes in to the room once as the school opens. */
-    func install(_ geometry: SchoolModel.Geometry, night: WrappedKey? = nil, glideIn: Bool = false,
+       it is touched. `alive` (no Reduce Motion) has the camera start far
+       off and high, so it comes in to the room once as the school opens,
+       and has the room's light breathe. */
+    func install(_ geometry: SchoolModel.Geometry, night: WrappedKey? = nil, alive: Bool = false,
                  in content: inout RealityViewCameraContent) {
         let model = SchoolModel.build(geometry, night: night)
         self.model = model
         self.night = night != nil
+        self.alive = alive
         content.add(model.root)
         if night != nil {
             spinning = false
-            if glideIn {
+            if alive {
                 distance = 95
                 if distanceGoal == nil { distanceGoal = 46 }
             }
@@ -535,6 +541,31 @@ final class SchoolStage {
         pinHeight = top + 0.9
         model.pin.position = [middle.x, pinHeight, middle.z]
         model.lamp?.position = [middle.x, top + 1.3, middle.z]
+        // the pool: the room in its flat middle (three fifths each way), the rest spilling a little way round it
+        model.halo?.position = [middle.x, top + 0.02, middle.z]
+        model.halo?.scale = [area.width / 0.6 + 1, 1, area.depth / 0.6 + 1]
+    }
+
+    /* Under Glow the room's light breathes as the page's does, swelling
+       and fading every five and a half seconds: the room's glow, the pool
+       round it, and the light it throws on the walls. */
+    private func breathe() {
+        guard let model else { return }
+        let breath = alive ? sin(clock * 2 * .pi / 5.5) : 0
+        if let lamp = model.lamp, var light = lamp.components[PointLightComponent.self] {
+            light.intensity = 1_500_000 * (1 + 0.4 * breath)
+            lamp.components.set(light)
+        }
+        model.halo?.components.set(OpacityComponent(opacity: 0.8 + 0.2 * breath))
+        // the room itself, from the key's middle to its pale, and back; swapped only when it moves a step
+        let colors = model.breathColors
+        if !colors.isEmpty {
+            let step = Int((Double(0.5 + 0.5 * breath) * Double(colors.count - 1)).rounded())
+            if step != breathStep {
+                breathStep = step
+                model.glow.model?.materials = [colors[step]]
+            }
+        }
     }
 
     private func place() {
@@ -596,6 +627,10 @@ final class SchoolStage {
         model.glow.isEnabled = marked
         model.pin.isEnabled = marked && !night
         model.lamp?.isEnabled = marked
+        model.halo?.isEnabled = marked
+        if marked && night {
+            breathe()
+        }
         if marked && !night {
             let bright = sin(clock * 6.7) > 0
             model.glow.model?.materials = [model.glowColors[bright ? 0 : 1]]

@@ -35,7 +35,7 @@ struct ContentView: View {
     /// The page's scroll position, so a box held at the edge can scroll it.
     @State private var scrollPosition = ScrollPosition()
     @State private var scroller = Scroller()
-    /// Where the finger has the page, for Glow's light.
+    /// Where the finger and the day have the page, for Glow's light (LivingGlow).
     @State private var light = PageLight()
     @State private var weather = WeatherModel()
     /// The strip of open sky under the date, measured on the page, and where
@@ -266,6 +266,14 @@ struct ContentView: View {
                 .fontWidth(style.isGlass ? .expanded : nil)
             }
             .scrollPosition($scrollPosition)
+            // a finger down anywhere on the page, for the light to lean towards
+            .gesture(TouchWatch { point in
+                if style.isGlass, light.touch != point { light.touch = point }
+            })
+            // the light's breath follows the day: quicker before a class, smaller as one runs out
+            .onChange(of: now, initial: true) {
+                if style.isGlass { light.feel(snapshot, at: now) }
+            }
             // keep the Lock Screen's day going: today's up, the next one booked
             .task(id: now) { await ClassActivityManager.refresh() }
             .onScrollGeometryChange(for: ScrollExtent.self) { geometry in
@@ -338,43 +346,6 @@ struct ContentView: View {
         } else {
             PixelSky(scene: scene, window: skyWindow.offsetBy(dx: pageOrigin.x, dy: pageOrigin.y))
         }
-    }
-}
-
-/* Where the finger has the page, for Glow's light (`GlowMotion`). Written
-   on every frame of a swipe, and read by the backdrop alone, so nothing
-   else on the page is redrawn for it. */
-@Observable
-final class PageLight {
-    /// The top of the Next box on the screen.
-    var boxTop: CGFloat?
-    /// How far the page is scrolled from where it rests, up being more: past
-    /// the top, it goes below nought, and past the end, over `length`.
-    var scrolled: CGFloat = 0
-    /// How far it scrolls, from the top to the end.
-    var length: CGFloat = 0
-}
-
-/* Glow's art behind the page, moved by the finger: the light over the Next
-   box goes with the box, the bottom pool comes up a third as fast as the
-   page and no more than a quarter of a phone's height, and pulling past
-   either end swells that end's pool. With Reduce Motion, all of it stays
-   where it rests and the page scrolls over it. */
-private struct PageGlow: View {
-    let key: WrappedKey
-    let light: PageLight
-    var grain = true
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        WrappedField(key: key, grain: grain, motion: reduceMotion ? GlowMotion() : motion)
-    }
-
-    private var motion: GlowMotion {
-        GlowMotion(light: light.boxTop,
-                   rise: min(max(0, light.scrolled) / 3, 220),
-                   pullTop: -light.scrolled,
-                   pullEnd: light.scrolled - light.length)
     }
 }
 

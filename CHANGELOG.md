@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.4 — Glow: the light is alive
+
+- The glow behind the page is drawn on the graphics card. Each light is
+  a few soft blobs that drift round each other and run together like oil
+  drops, so its shape keeps slowly changing.
+- It breathes, swelling and fading about every five and a half seconds.
+  In the last five minutes before a class the breath quickens; while a
+  class is on, the light shrinks as the class runs out.
+- The top light follows the Next box on a spring: it trails a swipe,
+  stretches the way it is flung, and wobbles still. A finger on the page
+  makes it lean towards it and brighten a little.
+- In the 3D school, your room's light breathes with the page. Its light
+  pools flat on the roof round the room and falls on the walls below;
+  nothing rises out of the school.
+- With Reduce Motion on, all of it stays still, as before.
+
 ## 2.3 — Glow: the school at night
 
 The 3D school (tap a class) now matches Glow; Pixel keeps the sunny model.

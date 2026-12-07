@@ -22,10 +22,11 @@ import SwiftUI
      the key, and the glow over it is its light. Everything else is white
      or grey, the picked day and the boxes' titles too;
    - names are set in the face as they are, never stretched to a length;
-   - nothing moves by itself: the glow answers the finger (it goes with
-     the Next box, the far pool slower, and swells when the page is pulled
-     past an end) and is still when left alone, and the one other motion
-     is a new sentence rising into place.
+   - the glow is the one thing alive (LivingGlow): it breathes, its shape
+     drifts, it trails the Next box on a spring, leans towards a finger,
+     and quickens before a class; the boxes and words never move by
+     themselves, but for a new sentence rising into place. With Reduce
+     Motion the glow is still too.
    The widgets and the Live Activity take the look too, still, with the
    glow in one corner (WrappedCorner); the colours they share with the page
    are in Shared/WrappedLook.swift. The Apple Watch and the iPad's idle
