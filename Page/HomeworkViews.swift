@@ -630,7 +630,7 @@ private struct HomeworkRow: View {
     var body: some View {
         let homework = Homework.shared
         let subject = homework.subject(of: task)
-        let tint = style.isGlass ? style.keyColor : subject.map(Timetable.tint(for:)) ?? .secondary
+        let tint = style.isGlass ? Color.white.opacity(0.5) : subject.map(Timetable.tint(for:)) ?? .secondary
         let course = subject.map(Timetable.shortName)
             ?? homework.classes.first { $0.id == task.classID }?.name ?? ""
         Button {

@@ -352,7 +352,7 @@ struct CountdownBadge: View {
             }
             .lineLimit(1)
             .minimumScaleFactor(0.6)
-            .foregroundStyle(style.keyColor)
+            .foregroundStyle(.white)
         } else {
             pixelBody
         }
@@ -686,10 +686,11 @@ struct DayPicker: View {
                     Image(systemName: "arrow.up.arrow.down")
                         .font(.system(size: 8, weight: .bold))
                 }
-                .foregroundStyle(style.keyColor)
+                .foregroundStyle(.white.opacity(0.75))
                 .frame(width: Self.big ? 58 : 52)
                 .frame(minHeight: Self.big ? 46 : 44)
-                .background(style.keyColor.opacity(0.16), in: chip)
+                .background(.white.opacity(0.07), in: chip)
+                .overlay { chip.strokeBorder(.white.opacity(0.14), lineWidth: 1) }
                 .contentShape(chip)
             }
             .buttonStyle(.plain)
@@ -759,9 +760,7 @@ struct DayPicker: View {
             withAnimation(.snappy) { picked = day == followed ? nil : day }
         } label: {
             if style.isGlass {
-                // Wrapped's chips: the one picked filled in the key with the words in the
-                // ground's colour, the rest white on the dark; a day off is in the key. The
-                // day's name alone, small and in the middle
+                // Wrapped's chips, the day's name alone, small and in the middle
                 VStack(spacing: 3) {
                     Text(Timetable.dayNames[weekday])
                         .font((Self.big ? Font.system(size: 13) : .caption).weight(.black).width(.expanded))
@@ -773,9 +772,11 @@ struct DayPicker: View {
                         .frame(width: 4, height: 4)
                 }
                 .frame(maxWidth: .infinity, minHeight: Self.big ? 46 : 44)
-                    .foregroundStyle(isShown ? Wrapped.onKey : holiday != nil ? style.keyColor : .white)
+                    // the day shown filled in white, the rest white on the dark, a day off
+                    // greyed: the key is the Next box's and its light's alone
+                    .foregroundStyle(isShown ? Wrapped.onKey : holiday != nil ? Color.white.opacity(0.4) : .white)
                     // on the page itself, the boxes' raised ground; in a box, darker than it
-                    .background(isShown ? style.keyColor : style.bareDay ? style.key.panel : Wrapped.scrim, in: chip)
+                    .background(isShown ? Color.white : style.bareDay ? style.key.panel : Wrapped.scrim, in: chip)
                     .contentShape(chip)
             } else {
                 VStack(spacing: 3) {
@@ -940,7 +941,7 @@ struct DayCard: View {
         let name = Self.weekdays[day % 5]
         let title = Text(lead == name ? name : lead ?? name)
             .font(.heavy(.title3))
-            .foregroundStyle(style.keyColor)
+            .foregroundStyle(.white)
         let detail = Text((lead == nil || lead == name ? "" : name + " · ") + Timetable.weekName(day / 5))
             .font(.light(.footnote))
             .foregroundStyle(.secondary)

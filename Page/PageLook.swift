@@ -18,11 +18,14 @@ import SwiftUI
      gear), and it is Apple's Liquid Glass, so they bend the colour behind
      them; frosted boxes with a hairline round them over a black middle
      were grey cards, and over the glow they were a smear behind the words;
-   - one box is filled in the key, the one that says what is on now or
-     next; the rest are in white on the panel, with their titles in the key;
+   - one lit thing: the box that says what is on now or next is filled in
+     the key, and the glow over it is its light. Everything else is white
+     or grey, the picked day and the boxes' titles too;
    - names are set in the face as they are, never stretched to a length;
-   - nothing moves for its own sake: the glow and its grain hold still, and
-     the one moment of motion is a new sentence rising into place.
+   - nothing moves by itself: the glow answers the finger (it goes with
+     the Next box, the far pool slower, and swells when the page is pulled
+     past an end) and is still when left alone, and the one other motion
+     is a new sentence rising into place.
    The widgets and the Live Activity take the look too, still, with the
    glow in one corner (WrappedCorner); the colours they share with the page
    are in Shared/WrappedLook.swift. The Apple Watch and the iPad's idle
@@ -181,7 +184,8 @@ private struct BoxTitle: ViewModifier {
                 .labelStyle(.titleOnly)
                 .font(.light(boxTitleStyle))
                 .tracking(0.6)
-                .foregroundStyle(onKeyFill ? Wrapped.onKey.opacity(0.72) : style.keyColor)
+                // grey, not the key: the key is the Next box's and its light's alone
+                .foregroundStyle(onKeyFill ? AnyShapeStyle(Wrapped.onKey.opacity(0.72)) : AnyShapeStyle(.secondary))
         } else {
             content
                 .font(.boxTitle)
@@ -242,14 +246,14 @@ private struct DisplayFont: ViewModifier {
     }
 }
 
-/// The rule between the rows of a list: a hairline in the key.
+/// The rule between the rows of a list: a hairline of white, faint.
 struct KeyRule: View {
     @Environment(\.pageStyle) private var style
     @Environment(\.onKeyFill) private var onKeyFill
 
     var body: some View {
         Rectangle()
-            .fill(onKeyFill ? Wrapped.onKey.opacity(0.2) : style.keyColor.opacity(0.35))
+            .fill(onKeyFill ? Wrapped.onKey.opacity(0.2) : Color.white.opacity(0.12))
             .frame(height: 1)
             .accessibilityHidden(true)
     }

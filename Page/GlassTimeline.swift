@@ -91,7 +91,7 @@ struct GlassTimeline: View {
                         path.addLine(to: CGPoint(x: lower.midX, y: lower.minY - 3))
                     }
                 }
-                .stroke(style.keyColor.opacity(0.4), lineWidth: 2)
+                .stroke(.white.opacity(0.2), lineWidth: 2)
             }
         }
     }
@@ -141,10 +141,11 @@ private struct TimelineClass: View {
         } label: {
             HStack(alignment: .nameMiddle, spacing: GlassTimeline.gap) {
                 TimeColumn(time: Timetable.hhmm(stop.start))
-                    .foregroundStyle(isNow ? style.keyColor : .white)
+                    .foregroundStyle(.white)
+                // white: the key is the Next box's alone
                 Circle()
-                    .fill(marked ? style.keyColor : Color.clear)
-                    .overlay { Circle().strokeBorder(style.keyColor, lineWidth: 2) }
+                    .fill(marked ? Color.white : Color.clear)
+                    .overlay { Circle().strokeBorder(.white.opacity(marked ? 1 : 0.5), lineWidth: 2) }
                     .frame(width: 12, height: 12)
                     .anchorPreference(key: DotKey.self, value: .bounds) { [$0] }
                     .frame(width: GlassTimeline.gutter)
@@ -157,7 +158,6 @@ private struct TimelineClass: View {
                                 Text("\(minutesLeft) min")
                                     .font(.heavy(.subheadline))
                                     .monospacedDigit()
-                                    .foregroundStyle(style.keyColor)
                                     .lineLimit(1)
                                     // whole, always: a long name gives way to it, not it to the name
                                     .fixedSize()
@@ -231,9 +231,10 @@ private struct TimelineClass: View {
     }
 }
 
-/* A gap between classes. A break is its minutes and a rule, small, in
-   the key, beside the line; lunch, or any longer gap, a bar of the key
-   across the names' column, with what it is said in it. */
+/* A gap between classes. A break is its minutes and a rule, small and
+   grey, beside the line; lunch, or any longer gap, a faint bar across the
+   names' column, with what it is said in it. None of it in the key, which
+   is the Next box's and its light's alone. */
 private struct TimelineBreak: View {
     let segment: Segment
     @Environment(\.pageStyle) private var style
@@ -256,7 +257,7 @@ private struct TimelineBreak: View {
                         .frame(height: 1)
                         .opacity(0.3)
                 }
-                .foregroundStyle(style.keyColor.opacity(0.85))
+                .foregroundStyle(.secondary)
             } else {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(segment.title)
@@ -264,11 +265,11 @@ private struct TimelineBreak: View {
                     Text("\(segment.minutes) min")
                         .font(.light(.footnote))
                 }
-                .foregroundStyle(style.keyColor)
+                .foregroundStyle(.white.opacity(0.75))
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(style.keyColor.opacity(0.14), in: .rect(cornerRadius: 12, style: .continuous))
+                .background(.white.opacity(0.07), in: .rect(cornerRadius: 12, style: .continuous))
             }
         }
         .padding(.vertical, short ? 0 : 6)

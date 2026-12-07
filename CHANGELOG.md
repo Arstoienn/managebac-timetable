@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.2 — Glow: one lit thing, and light that follows the finger
+
+- The glow behind the page moves with your swipe and never on its own.
+  The top light hangs over the Next box and goes wherever the box goes, so
+  as you scroll into the day it slides away with it.
+- The bottom glow comes up at a third of the page's speed, so the page has
+  depth.
+- Pulling past the top (or the end) swells and brightens that end's glow;
+  letting go settles it back.
+- Only the Next box and its light are in the key colour now. The picked
+  day is white, "Tomorrow", the dots, the line, the breaks, lunch, the box
+  titles, rules and the holiday figure are white or grey.
+- With Reduce Motion on, the glow stays where it rests.
+
 ## 2.1 — Glow (fork: Arstoienn/managebac-timetable)
 
 The Glassmorphism look, redone and renamed **Glow**. The stored setting is

@@ -7,12 +7,25 @@ import SwiftUI
    hangs over the top of the screen and one rises from a bottom corner; the
    middle is left dark, and the boxes go there.
 
-   It holds still. It used to breathe over five and a half seconds, its
-   bands drifting in and its grain rolled twelve times a second: a page
-   looked at for a moment between classes doesn't need to move, a slow
-   pulse of a whole screen is the kind of motion that unsettles some
-   people, and drawing it thirty times a second cost the battery for it.
-   Over it goes a fine grain, still too. */
+   On the page the light moves with the finger and never on its own
+   (`GlowMotion`): the top pool is the Next box's light and goes where the
+   box goes, the bottom one comes up a third as fast as the page, further
+   off, and pulling past either end swells the pool at that end. Left
+   alone, it holds still. (It used to breathe over five and a half seconds
+   whether anyone was touching it or not, which was the wrong way round: a
+   page that moves by itself unsettles, one that answers the finger feels
+   like a thing.) Over it goes a fine grain, still. */
+
+/// Where the finger has put the page's light; all of it nought (or nil) is where it rests.
+struct GlowMotion: Equatable {
+    /// The top of the Next box on the screen: the top pool hangs just above it. Nil, where it rests.
+    var light: CGFloat?
+    /// How far the bottom pool has come up from where it rests.
+    var rise: CGFloat = 0
+    /// How far the page is pulled past its top, and past its end.
+    var pullTop: CGFloat = 0
+    var pullEnd: CGFloat = 0
+}
 struct WrappedField: View {
     enum Kind {
         /// The page: a pool over the top and one rising from the bottom right.
@@ -26,6 +39,7 @@ struct WrappedField: View {
     let key: WrappedKey
     var kind = Kind.page
     var grain = true
+    var motion = GlowMotion()
 
     var body: some View {
         Canvas { gc, size in
@@ -49,6 +63,8 @@ struct WrappedField: View {
                                               startRadius: 0, endRadius: reach))
             }
         }
+        // drawn on the graphics card: on the page it is drawn again on every frame of a swipe
+        .drawingGroup()
         .overlay {
             if grain { Grain() }
         }
@@ -74,9 +90,21 @@ struct WrappedField: View {
         switch kind {
         case .page:
             let base = min(w, h * 0.46)
-            // the top one a shade dimmer: the clock and the weather are over it, in white
-            return [Pool(center: CGPoint(x: w / 2, y: -0.22 * base), spread: 0.46 * base, scale: base, peak: 0.8),
-                    Pool(center: CGPoint(x: w + 0.05 * base, y: h + 0.22 * base), spread: 0.62 * base, scale: base)]
+            // pulled past an end, that end's pool swells and brightens, as if the
+            // finger were drawing more light out of it; let go, it goes back
+            func swell(_ pull: CGFloat) -> (size: Double, light: Double) {
+                let pull = max(0, Double(pull))
+                return (1 + min(0.6, pull / 320), min(1, pull / 140))
+            }
+            let top = swell(motion.pullTop), end = swell(motion.pullEnd)
+            // the top one a shade dimmer, where it rests: the day's name and the weather are
+            // over it, in white. It hangs over the Next box, the box's own light, and goes
+            // where the box goes: where it rests the box's top is about 0.6 of `base` under it
+            let over = motion.light.map { $0 - 0.6 * base } ?? -0.22 * base
+            return [Pool(center: CGPoint(x: w / 2, y: over), spread: 0.46 * base * top.size, scale: base,
+                         peak: 0.8 + 0.2 * top.light),
+                    Pool(center: CGPoint(x: w + 0.05 * base, y: h + 0.22 * base - motion.rise),
+                         spread: 0.62 * base * end.size, scale: base)]
         case .question:
             let base = min(w, h * 0.46)
             // low and small: the boxes of Settings scroll over it, and their words stay readable

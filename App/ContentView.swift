@@ -35,6 +35,8 @@ struct ContentView: View {
     /// The page's scroll position, so a box held at the edge can scroll it.
     @State private var scrollPosition = ScrollPosition()
     @State private var scroller = Scroller()
+    /// Where the finger has the page, for Glow's light.
+    @State private var light = PageLight()
     @State private var weather = WeatherModel()
     /// The strip of open sky under the date, measured on the page, and where
     /// the page starts on the screen: together they place the sun.
@@ -237,7 +239,12 @@ struct ContentView: View {
                     }
                     ReorderableStack(order: boxOrder, scroller: scroller) { box in
                         switch box {
-                        case .now: NowCard(snapshot: snapshot, now: now)
+                        case .now:
+                            NowCard(snapshot: snapshot, now: now)
+                                // the light behind the page hangs over this box, and goes where it goes
+                                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { top in
+                                    if style.isGlass { light.boxTop = top }
+                                }
                         case .holiday: HolidayCard(now: now)
                         case .days: DayPicker(picked: $picked, shown: shown, today: today,
                                                followed: followed, daysOff: daysOff)
@@ -247,7 +254,7 @@ struct ContentView: View {
                         case .homework: HomeworkCard(now: now)
                         }
                     }
-                    // the key is left to the clock and the day picked; the boxes are in white
+                    // the boxes are in white: the key is the Next box's, filled, and its light's
                     .whiteInk()
                 }
                 .padding(.horizontal)
@@ -270,6 +277,10 @@ struct ContentView: View {
             } action: { _, extent in
                 scroller.offset = extent.offset
                 scroller.range = extent.top...extent.bottom
+                if style.isGlass {
+                    light.scrolled = extent.offset - extent.top
+                    light.length = extent.bottom - extent.top
+                }
                 let origin = CGPoint(x: extent.leading, y: -extent.top)
                 if origin != pageOrigin { pageOrigin = origin }
             }
@@ -323,10 +334,47 @@ struct ContentView: View {
     @ViewBuilder
     private func backdrop(_ scene: SkyScene, grain: Bool = true) -> some View {
         if style.isGlass {
-            WrappedField(key: lookKey, grain: grain)
+            PageGlow(key: lookKey, light: light, grain: grain)
         } else {
             PixelSky(scene: scene, window: skyWindow.offsetBy(dx: pageOrigin.x, dy: pageOrigin.y))
         }
+    }
+}
+
+/* Where the finger has the page, for Glow's light (`GlowMotion`). Written
+   on every frame of a swipe, and read by the backdrop alone, so nothing
+   else on the page is redrawn for it. */
+@Observable
+final class PageLight {
+    /// The top of the Next box on the screen.
+    var boxTop: CGFloat?
+    /// How far the page is scrolled from where it rests, up being more: past
+    /// the top, it goes below nought, and past the end, over `length`.
+    var scrolled: CGFloat = 0
+    /// How far it scrolls, from the top to the end.
+    var length: CGFloat = 0
+}
+
+/* Glow's art behind the page, moved by the finger: the light over the Next
+   box goes with the box, the bottom pool comes up a third as fast as the
+   page and no more than a quarter of a phone's height, and pulling past
+   either end swells that end's pool. With Reduce Motion, all of it stays
+   where it rests and the page scrolls over it. */
+private struct PageGlow: View {
+    let key: WrappedKey
+    let light: PageLight
+    var grain = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        WrappedField(key: key, grain: grain, motion: reduceMotion ? GlowMotion() : motion)
+    }
+
+    private var motion: GlowMotion {
+        GlowMotion(light: light.boxTop,
+                   rise: min(max(0, light.scrolled) / 3, 220),
+                   pullTop: -light.scrolled,
+                   pullEnd: light.scrolled - light.length)
     }
 }
 
