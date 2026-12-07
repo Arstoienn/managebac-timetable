@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import RealityKit
 import simd
 #if os(macOS)
@@ -33,6 +34,8 @@ enum SchoolModel {
         let glow: ModelEntity
         let glowColors: [UnlitMaterial]
         let pin: Entity
+        /// Under Glow, the room's light, in the key, that falls on the walls and floors round it.
+        let lamp: Entity?
     }
 
     /// The school's meshes as plain numbers. They take a moment to work
@@ -57,27 +60,34 @@ enum SchoolModel {
         return g
     }
 
+    /* Built for the look: as it was, in colour, or under Glow (`night`, the
+       key) as a model in a dark room, every part one matte grey by how light
+       its colour is, with the room lit in the key and its light falling on
+       what is round it, and no pin: the light is what marks it. */
     @MainActor
-    static func build(_ geometry: Geometry) -> Built {
+    static func build(_ geometry: Geometry, night: WrappedKey? = nil) -> Built {
         let root = Entity()
-        root.addChild(geometry.grounds.entity())
+        let grey = night != nil
+        root.addChild(geometry.grounds.entity(night: grey))
 
         var layers: [Entity] = []
         var plans: [Entity] = []
         for f in 0..<SchoolMap.floors {
-            let e = geometry.floors[f].entity()
-            let p = geometry.plans[f].entity()
+            let e = geometry.floors[f].entity(night: grey)
+            let p = geometry.plans[f].entity(night: grey)
             p.isEnabled = false
             e.addChild(p)
             root.addChild(e)
             layers.append(e)
             plans.append(p)
         }
-        let roofEntity = geometry.roof.entity()
+        let roofEntity = geometry.roof.entity(night: grey)
         root.addChild(roofEntity)
         layers.append(roofEntity)
 
-        let glowColors = [UnlitMaterial(color: .rgb(0xffd23f)), UnlitMaterial(color: .rgb(0xffb703))]
+        // in colour, two yellows it flashes between; under Glow, the key, steady
+        let glowColors = night.map { key in [UnlitMaterial(color: Color(key.color)), UnlitMaterial(color: Color(key.color))] }
+            ?? [UnlitMaterial(color: .rgb(0xffd23f)), UnlitMaterial(color: .rgb(0xffb703))]
         let glow = ModelEntity(mesh: .generateBox(size: 1), materials: [glowColors[0]])
         glow.isEnabled = false
         root.addChild(glow)
@@ -94,7 +104,26 @@ enum SchoolModel {
         pin.isEnabled = false
         root.addChild(pin)
 
-        return Built(root: root, layers: layers, plans: plans, glow: glow, glowColors: glowColors, pin: pin)
+        var lamp: Entity?
+        if let night {
+            let light = Entity()
+            light.components.set(PointLightComponent(color: Color(night.color), intensity: 1500000, attenuationRadius: 14))
+            light.isEnabled = false
+            root.addChild(light)
+            lamp = light
+        }
+
+        return Built(root: root, layers: layers, plans: plans, glow: glow, glowColors: glowColors, pin: pin, lamp: lamp)
+    }
+
+    /* A colour of the school as Glow has it: a grey as light as the colour
+       was, within a narrow, dark range, so the roof is still lighter than
+       the grass and the shapes still read, and none of it is a colour. */
+    static func nightGrey(_ hex: UInt32) -> UInt32 {
+        let r = Double((hex >> 16) & 0xff), g = Double((hex >> 8) & 0xff), b = Double(hex & 0xff)
+        let light = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255
+        let v = UInt32((26 + light * 62).rounded())
+        return v << 16 | v << 8 | v
     }
 
     // MARK: - The grounds
@@ -540,12 +569,14 @@ struct Painter: Sendable {
         transform = old
     }
 
+    /// The entity, its colours as they are, or at `night` each as Glow's grey (`SchoolModel.nightGrey`), matte.
     @MainActor
-    func entity() -> Entity {
+    func entity(night: Bool = false) -> Entity {
         let e = Entity()
         for color in order {
             guard let mesh = parts[color]?.resource() else { continue }
-            var material = SimpleMaterial(color: .rgb(color), roughness: 0.85, isMetallic: false)
+            var material = SimpleMaterial(color: .rgb(night ? SchoolModel.nightGrey(color) : color),
+                                          roughness: night ? 1 : 0.85, isMetallic: false)
             material.faceCulling = .back
             e.addChild(ModelEntity(mesh: mesh, materials: [material]))
         }

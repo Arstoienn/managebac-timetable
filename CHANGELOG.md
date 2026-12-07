@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.3 — Glow: the school at night
+
+The 3D school (tap a class) now matches Glow; Pixel keeps the sunny model.
+- The school is a grey model in the dark: every part one matte grey by how
+  light its colour was, under a dim cool light, on the page's own dark.
+- Your class's room is the one lit thing: it glows in your key colour and
+  its light falls on the walls and roof round it. The red pin and the
+  flashing yellow are gone.
+- It no longer turns by itself. It glides in to the room once as it
+  opens, then moves only when you drag, pinch or twist it.
+- The header is the room in the page's wide heavy face, with a round glass
+  close button; the compass is glass and white; the room chips are the
+  day picker's, the picked one filled white.
+
 ## 2.2 — Glow: one lit thing, and light that follows the finger
 
 - The glow behind the page moves with your swipe and never on its own.
