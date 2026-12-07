@@ -1,9 +1,12 @@
 import SwiftUI
 import WidgetKit
 
-/// The boxes that can be moved around, in the order they come in.
+/// The boxes that can be moved around, in the order they come in: what is on,
+/// then the day it is part of, then the holidays and the homework, which are
+/// looked at now and then. (The holidays were second, and pushed the day's
+/// classes, what the page is for, down to the bottom of the screen.)
 enum Box: String, CaseIterable {
-    case now, holiday, days, timetable, homework
+    case now, days, timetable, holiday, homework
 
     /// A saved order, with anything missing from it put back at the end.
     static func order(from saved: String) -> [Box] {
@@ -15,9 +18,9 @@ enum Box: String, CaseIterable {
     }
 }
 
-/* The dock, as an app: today's date and the time, what's on now, the next
-   national holiday, a picker for any of the ten days in the cycle, and the
-   picked day underneath. It follows the clock until a day is picked by hand;
+/* The dock, as an app: today's date and the time, what's on now, a picker
+   for any of the ten days in the cycle, the picked day underneath, and the
+   next national holiday. It follows the clock until a day is picked by hand;
    Today brings it back. The four boxes can be put in any order — touch and
    hold one to move it — and the order is kept. Behind it all is the sky as it
    is outside, and a clear one until the weather is known.
@@ -50,7 +53,7 @@ struct ContentView: View {
     @State private var pull: CGFloat?
     /// The iPad's idle screen, up in place of the page while it is charging.
     private var idle = IdleMode.shared
-    /// The page's look (`PageLook.swift`), its key colour under Glassmorphism, and
+    /// The page's look (`PageLook.swift`), its key colour under Glow, and
     /// whether the look has been asked for yet.
     @AppStorage(PageLook.key) private var look = PageLook.pixel
     @AppStorage(WrappedKey.key) private var lookKey = WrappedKey.lilac
@@ -251,8 +254,9 @@ struct ContentView: View {
                 .padding(.top, 12)
                 .padding(.bottom, 40)
                 .coordinateSpace(.named("page"))
-                // under Glassmorphism every word is in the one key colour
+                // under Glow every word is in the one key colour, and in the one wide face
                 .keyInk()
+                .fontWidth(style.isGlass ? .expanded : nil)
             }
             .scrollPosition($scrollPosition)
             // keep the Lock Screen's day going: today's up, the next one booked
@@ -281,11 +285,6 @@ struct ContentView: View {
             .background {
                 backdrop(scene)
                     .ignoresSafeArea()
-                // under Glassmorphism, the icons falling through the sky behind the boxes
-                if style.isGlass {
-                    FallingIcons(key: lookKey)
-                        .ignoresSafeArea()
-                }
             }
             // the backdrop again over the top of the screen, thinning out just below the
             // status bar, so the page fades away as it slides up under the clock
@@ -300,7 +299,7 @@ struct ContentView: View {
                     .allowsHitTesting(false)
             }
             // every sky is dark at the top, so over one the page is always in its dark colours
-            // and Glassmorphism is always on Wrapped's near-black
+            // and Glow is always on Wrapped's near-black
             .preferredColorScheme(style.isGlass || scene != nil ? .dark : nil)
         }
         .task {
@@ -320,7 +319,7 @@ struct ContentView: View {
     }
 
     /// What is behind the page: the sky, from the first frame (`WeatherModel.scene`),
-    /// or under Glassmorphism, Wrapped's art (`WrappedField`).
+    /// or under Glow, Wrapped's art (`WrappedField`).
     @ViewBuilder
     private func backdrop(_ scene: SkyScene, grain: Bool = true) -> some View {
         if style.isGlass {
@@ -331,52 +330,64 @@ struct ContentView: View {
     }
 }
 
-/* The top of the page under Glassmorphism: the weather on a pill of
-   glass with the gear for Settings beside it, both in the white of the
-   chrome, then the date centred under them; no clock, the phone has its
-   own. Whose timetable it is is in Settings. */
+/* The top of the page under Glow: the day as the page's title, "Monday",
+   heavy and in white, with the date and the weather in a line under it,
+   and the gear for Settings across from it on a round of glass. All of it
+   on the one left edge the page's boxes keep to. (It was a pill of
+   weather and the date centred over boxes that were not.) No clock: the
+   phone has its own. Whose timetable it is is in Settings. */
 private struct GlassHeader: View {
     let weather: Weather?
     let isDay: Bool
     let settings: () -> Void
 
     var body: some View {
-        VStack(spacing: 14) {
-            HStack(spacing: 8) {
-                if let weather {
-                    WeatherReading(weather: weather, isDay: isDay)
+        // turning over at midnight
+        TimelineView(.everyMinute) { context in
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(context.date.formatted(.dateTime.weekday(.wide)))
+                        .font(.heavy(.largeTitle))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    line(date: context.date)
                 }
+                .foregroundStyle(.white)
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
                 Button(action: settings) {
                     Image(systemName: "gearshape")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.body.weight(.semibold))
                         .foregroundStyle(.white)
-                        .frame(width: 36, height: 36)
+                        .frame(width: 40, height: 40)
                         .contentShape(.circle)
                 }
                 .buttonStyle(.plain)
-                .glassPill()
+                .glassEffect(.regular.interactive(), in: .circle)
                 .accessibilityLabel("Settings")
             }
-            .frame(maxWidth: .infinity)
-            GlassDate()
+            .padding(.horizontal, 4)
         }
     }
-}
 
-/* Today's date, spaced, turning over at midnight. It sits in the art at
-   the top, so it is chrome, and in white, as everything over Wrapped's art
-   is (its top-bar icons and timer): the key would sink into the art's own
-   lilac. A shade heavier than the light face, to hold its own on the
-   brightest of the art. */
-private struct GlassDate: View {
-    var body: some View {
-        TimelineView(.everyMinute) { context in
-            Text(context.date.formatted(.dateTime.weekday(.wide).day().month(.wide)))
-                .font(.system(.subheadline, weight: .semibold).width(.expanded))
-                .tracking(0.8)
-                .foregroundStyle(.white)
-                .frame(maxWidth: .infinity)
+    /// "December 7 · ☁ 24° Partly cloudy": the date, then the weather once it is known.
+    private func line(date: Date) -> some View {
+        HStack(spacing: 5) {
+            Text(date.formatted(.dateTime.day().month(.wide)))
+            if let weather {
+                Text("·")
+                Image(systemName: weather.sky.symbol(isDay: isDay))
+                    .symbolRenderingMode(.hierarchical)
+                Text(Weather.degrees(weather.temperature))
+                    .font(.heavy(.subheadline))
+                Text(weather.sky.label(isDay: isDay))
+            }
         }
+        .font(.light(.subheadline).monospacedDigit())
+        .lineLimit(1)
+        .minimumScaleFactor(0.75)
+        .opacity(0.8)
     }
 }
 

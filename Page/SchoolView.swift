@@ -523,7 +523,7 @@ final class SchoolStage {
     }
 }
 
-/* Under Glassmorphism the page's words are white (`whiteInk`), and the
+/* Under Glow the page's words are white (`whiteInk`), and the
    school opened from a class would take that white with it onto its light
    sky, where it can't be read: there the words go back to black. */
 private struct DarkWords: ViewModifier {

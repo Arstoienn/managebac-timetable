@@ -584,7 +584,8 @@ struct HomeworkCard: View {
             case .signedOut:
                 Text(style.isGlass ? "Hold a class to see what's set for it, once Timetable can read your ManageBac."
                      : "Click a class to see what's set for it, once Timetable can read your ManageBac.")
-                    .font(.subheadline)
+                    // in the size the holiday box's lines are, under Glow, whose face is wide
+                    .font(style.isGlass ? .footnote : .subheadline)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 ConnectPrompt(text: nil)
@@ -651,7 +652,7 @@ private struct HomeworkRow: View {
                 Spacer(minLength: 6)
                 Text(task.dueText(at: now))
                     .font(.footnote.weight(.semibold).monospacedDigit())
-                    // under Glassmorphism, what is due soon is in the white Wrapped keeps for what needs you
+                    // under Glow, what is due soon is in the white Wrapped keeps for what needs you
                     .foregroundStyle(task.isSoon(at: now) ? (style.isGlass ? Color.white : .red) : .secondary)
                     .lineLimit(1)
             }
