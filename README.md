@@ -273,7 +273,10 @@ days back, in turn:
   height (a height given outright instead, `LockScreenPanel.height`);
 - the island drawn only lit (`LitOnly`): its dimmed copy, never seen, was
   saved apart, some 165 KB;
-- short breaks on the Lock Screen not counted to the second;
+- short breaks on the Lock Screen not counted to the second (under
+  Glassmorphism they are counted down again, since 7 Dec: weighed on the
+  simulator's own timetable, that put 29 to 40 KB on a day, its heaviest
+  going from 992 to 1,032 KB, not the 115 KB it once was);
 - black where a placeholder is asked for (`NotPlaceholder`): the system
   saves a placeholder copy of every drawing, in grey bars, and that was
   some 270 KB of the fullest day. Drawn in full instead it was more, not

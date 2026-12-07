@@ -14,6 +14,7 @@ struct SchoolView: View {
     var tint: Color = .accentColor
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.pageStyle) private var style
     @State private var stage = SchoolStage()
     @State private var chosen: String?
 
@@ -42,6 +43,7 @@ struct SchoolView: View {
         .background(Color.schoolSky)
         // a light sky, so dark words on it, whatever the rest of the app is in
         .environment(\.colorScheme, .light)
+        .modifier(DarkWords(on: style.isGlass))
         #if os(macOS)
         .frame(minWidth: 620, idealWidth: 780, minHeight: 540, idealHeight: 660)
         #endif
@@ -517,6 +519,21 @@ final class SchoolStage {
             let bright = sin(clock * 6.7) > 0
             model.glow.model?.materials = [model.glowColors[bright ? 0 : 1]]
             model.pin.position.y = pinHeight + sin(clock * 5) * 0.15
+        }
+    }
+}
+
+/* Under Glassmorphism the page's words are white (`whiteInk`), and the
+   school opened from a class would take that white with it onto its light
+   sky, where it can't be read: there the words go back to black. */
+private struct DarkWords: ViewModifier {
+    let on: Bool
+
+    func body(content: Content) -> some View {
+        if on {
+            content.foregroundStyle(Color.primary)
+        } else {
+            content
         }
     }
 }

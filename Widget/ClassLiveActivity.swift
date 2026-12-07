@@ -603,12 +603,14 @@ struct BlockPanel: View {
                         .lineLimit(1)
                 }
                 Spacer(minLength: 8)
-                if block.isShortBreak {
+                if block.isShortBreak && key == nil {
                     /* A short break says how long it is, and the bar under
                        it runs down, but it isn't counted to the second: its
                        countdown, some 23 KB a break and five on the fullest
                        day, was more than an iPhone on iOS 27.2 would take,
-                       which on those days showed nothing at all. */
+                       which on those days showed nothing at all. Under
+                       Glassmorphism it is counted down after all, as asked
+                       for; see the README for what that weighs. */
                     Text("\(Int((block.end.timeIntervalSince(block.start) / 60).rounded())) min")
                         .font(.countdown(30))
                         .foregroundStyle(tint)
